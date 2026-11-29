@@ -30,9 +30,9 @@
       "purpose": "maskable"
     },
     {
-      "src": "/favicon.svg",
+      "src": "/web-icon.png",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ],
