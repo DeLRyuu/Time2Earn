@@ -329,3 +329,26 @@
   background: var(--r);
   color: #ffffff;
 }
+
+/* Rank progression bar */
+.hud-bar {
+  height: 12px;
+  background: rgba(20, 23, 58, 0.4);
+  border: 2px solid var(--line);
+  border-radius: 99px;
+  overflow: hidden;
+  position: relative;
+  margin-top: 4px;
+}
+
+.hud-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: repeating-linear-gradient(90deg, var(--y) 0 10px, transparent 10px 13px);
+  transition: width 0.3s cubic-bezier(0.2, 1, 0.3, 1);
+}
+
+.hud-bar-fill.mint {
+  background: repeating-linear-gradient(90deg, var(--g) 0 10px, transparent 10px 13px);
+}
+

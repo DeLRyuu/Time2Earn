@@ -150,7 +150,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isAdmin = false }) => {
                 }}
               />
               <span>Arcade Zone</span>
-              <em>Play now</em>
+              <em>Coming soon</em>
           </NavLink>
 
           {/* Prize Shop: Big Red Button */}
@@ -215,15 +215,35 @@ export const Sidebar: React.FC<SidebarProps> = ({ isAdmin = false }) => {
             <span>Utang</span>
           </NavLink>
 
-          <div className="sp" />
-
-          {/* Staff Portal Link - Only for staff accounts */}
-          {user?.role === 'admin' && (
-            <Link to="/admin" className="staff">
-              Staff portal
-            </Link>
-          )}
         </>
+      )}
+
+      {/* Spacer to push bottom items to the bottom of the sidebar */}
+      <div className="sp" />
+
+      {/* Staff Portal Link - Only for staff accounts */}
+      {!isAdmin && user?.role === 'admin' && (
+        <Link to="/admin" className="staff">
+          Staff portal
+        </Link>
+      )}
+
+      {/* Player Username at bottom of sidebar */}
+      {user?.username && (
+        <Link
+          to={isAdmin ? '/admin/settings' : '/player/profile'}
+          className="side-user"
+          title={`Signed in as ${user.username}`}
+          aria-label={`Player: ${user.username}`}
+        >
+          <div className="side-user-avatar">
+            <ArcadeIcon name="user" size={18} />
+          </div>
+          <div className="side-user-info">
+            <span className="side-user-label">Player</span>
+            <span className="side-user-name">{user.username}</span>
+          </div>
+        </Link>
       )}
     </nav>
   );
