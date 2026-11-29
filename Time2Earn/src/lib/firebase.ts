@@ -1,5 +1,5 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import { initializeFirestore, getFirestore, type Firestore } from 'firebase/firestore';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFunctions, type Functions } from 'firebase/functions';
 
@@ -28,10 +28,19 @@ let functions: Functions;
 try {
   if (getApps().length === 0) {
     app = initializeApp(firebaseConfig);
+    db = initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true,
+    });
   } else {
     app = getApps()[0];
+    try {
+      db = initializeFirestore(app, {
+        experimentalAutoDetectLongPolling: true,
+      });
+    } catch {
+      db = getFirestore(app);
+    }
   }
-  db = getFirestore(app);
   auth = getAuth(app);
   functions = getFunctions(app);
 } catch (err) {
