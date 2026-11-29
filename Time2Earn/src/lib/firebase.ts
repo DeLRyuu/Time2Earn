@@ -29,13 +29,13 @@ try {
   if (getApps().length === 0) {
     app = initializeApp(firebaseConfig);
     db = initializeFirestore(app, {
-      experimentalAutoDetectLongPolling: true,
+      experimentalForceLongPolling: true,
     });
   } else {
     app = getApps()[0];
     try {
       db = initializeFirestore(app, {
-        experimentalAutoDetectLongPolling: true,
+        experimentalForceLongPolling: true,
       });
     } catch {
       db = getFirestore(app);
