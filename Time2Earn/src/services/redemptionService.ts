@@ -9,6 +9,7 @@ import {
   runTransaction,
   orderBy,
   limit,
+  onSnapshot,
 } from 'firebase/firestore';
 import { db, hasValidFirebaseConfig } from '../lib/firebase';
 import type { RewardItem } from '../types/rewards';
@@ -177,6 +178,37 @@ export async function fetchPlayerCooldowns(userId: string): Promise<RewardCooldo
   return getLocalCooldowns().filter((c) => c.userId === userId);
 }
 
+function normalizeTimestamp(val: unknown): string {
+  if (!val) return '';
+  if (typeof val === 'string') return val;
+  if (typeof val === 'object' && val !== null && 'toDate' in val && typeof (val as { toDate: () => Date }).toDate === 'function') {
+    return (val as { toDate: () => Date }).toDate().toISOString();
+  }
+  return String(val);
+}
+
+function mapRedemptionDoc(id: string, data: Record<string, unknown>): RedemptionRequest {
+  return {
+    id,
+    userId: String(data.userId || ''),
+    username: String(data.username || ''),
+    rewardId: String(data.rewardId || ''),
+    rewardName: String(data.rewardName || ''),
+    creditCost: Number(data.creditCost ?? 0),
+    cooldownMinutes: Number(data.cooldownMinutes ?? 0),
+    status: (data.status as RedemptionRequest['status']) || 'pending',
+    requestedAt: normalizeTimestamp(data.requestedAt),
+    resolvedAt: data.resolvedAt ? normalizeTimestamp(data.resolvedAt) : null,
+    rejectNote: String(data.rejectNote || ''),
+  };
+}
+
+function sortByRequestedAtAsc(items: RedemptionRequest[]): RedemptionRequest[] {
+  return [...items].sort(
+    (a, b) => new Date(a.requestedAt).getTime() - new Date(b.requestedAt).getTime()
+  );
+}
+
 /**
  * Fetches player's personal redemption requests
  */
@@ -189,22 +221,7 @@ export async function fetchPlayerRedemptions(userId: string, maxLimit = 25): Pro
       limit(maxLimit)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        userId: String(data.userId),
-        username: String(data.username),
-        rewardId: String(data.rewardId),
-        rewardName: String(data.rewardName),
-        creditCost: Number(data.creditCost ?? 0),
-        cooldownMinutes: Number(data.cooldownMinutes ?? 0),
-        status: data.status,
-        requestedAt: data.requestedAt,
-        resolvedAt: data.resolvedAt || null,
-        rejectNote: String(data.rejectNote || ''),
-      };
-    });
+    return snap.docs.map((d) => mapRedemptionDoc(d.id, d.data() as Record<string, unknown>));
   }
   return getLocalRedemptions()
     .filter((r) => r.userId === userId || (userId === '1DrJrVqcwfULvzDyyLV5S8b8ST03' && r.userId === 'player_test_uid') || (userId === 'player_test_uid' && r.userId === '1DrJrVqcwfULvzDyyLV5S8b8ST03'))
@@ -212,34 +229,52 @@ export async function fetchPlayerRedemptions(userId: string, maxLimit = 25): Pro
 }
 
 /**
- * Fetches pending redemption requests for Admin queue
+ * Fetches pending redemption requests for Admin queue.
+ * Avoids composite index requirement by sorting client-side.
  */
 export async function fetchPendingRedemptions(): Promise<RedemptionRequest[]> {
   if (hasValidFirebaseConfig) {
     const q = query(
       collection(db, 'redemption_requests'),
-      where('status', '==', 'pending'),
-      orderBy('requestedAt', 'asc')
+      where('status', '==', 'pending')
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        userId: String(data.userId),
-        username: String(data.username),
-        rewardId: String(data.rewardId),
-        rewardName: String(data.rewardName),
-        creditCost: Number(data.creditCost ?? 0),
-        cooldownMinutes: Number(data.cooldownMinutes ?? 0),
-        status: data.status,
-        requestedAt: data.requestedAt,
-        resolvedAt: data.resolvedAt || null,
-        rejectNote: String(data.rejectNote || ''),
-      };
-    });
+    return sortByRequestedAtAsc(
+      snap.docs.map((d) => mapRedemptionDoc(d.id, d.data() as Record<string, unknown>))
+    );
   }
-  return getLocalRedemptions().filter((r) => r.status === 'pending');
+  return sortByRequestedAtAsc(getLocalRedemptions().filter((r) => r.status === 'pending'));
+}
+
+/**
+ * Subscribes to pending redemption requests in real time for Admin queue.
+ */
+export function subscribePendingRedemptions(
+  onData: (items: RedemptionRequest[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  if (!hasValidFirebaseConfig) {
+    onData(sortByRequestedAtAsc(getLocalRedemptions().filter((r) => r.status === 'pending')));
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'redemption_requests'),
+    where('status', '==', 'pending')
+  );
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = sortByRequestedAtAsc(
+        snap.docs.map((d) => mapRedemptionDoc(d.id, d.data() as Record<string, unknown>))
+      );
+      onData(items);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
 }
 
 /**

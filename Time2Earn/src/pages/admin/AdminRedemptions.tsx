@@ -9,6 +9,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import {
   fetchPendingRedemptions,
+  subscribePendingRedemptions,
   approveRedemptionRequest,
   rejectRedemptionRequest,
 } from '../../services/redemptionService';
@@ -20,6 +21,7 @@ export const AdminRedemptions: React.FC = () => {
 
   const [pendingRedemptions, setPendingRedemptions] = useState<RedemptionRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   // Reject Modal State
@@ -28,33 +30,39 @@ export const AdminRedemptions: React.FC = () => {
 
   const loadPending = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const data = await fetchPendingRedemptions();
       setPendingRedemptions(data);
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to load pending redemptions.';
       console.warn('Error fetching pending redemptions:', err);
+      setLoadError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
-    let isMounted = true;
-    const fetchInitial = async () => {
-      try {
-        const data = await fetchPendingRedemptions();
-        if (isMounted) setPendingRedemptions(data);
-      } catch (err) {
-        console.warn('Initial pending redemptions error:', err);
-      } finally {
-        if (isMounted) setLoading(false);
+    const unsubscribe = subscribePendingRedemptions(
+      (data) => {
+        setPendingRedemptions(data);
+        setLoadError(null);
+        setLoading(false);
+      },
+      (err) => {
+        const msg = err.message || 'Failed to load pending redemptions.';
+        console.warn('Pending redemptions subscription error:', err);
+        setLoadError(msg);
+        setLoading(false);
+        showToast(msg, 'error');
       }
-    };
-    fetchInitial();
+    );
     return () => {
-      isMounted = false;
+      unsubscribe();
     };
-  }, []);
+  }, [showToast]);
 
   const handleApprove = async (redemption: RedemptionRequest) => {
     if (!currentAdmin) {
@@ -120,6 +128,12 @@ export const AdminRedemptions: React.FC = () => {
             <Skeleton height="70px" />
             <Skeleton height="70px" />
           </div>
+        ) : loadError ? (
+          <EmptyState
+            icon={<span>⚠️</span>}
+            title="FAILED TO LOAD REDEMPTIONS"
+            description={loadError}
+          />
         ) : pendingRedemptions.length === 0 ? (
           <EmptyState
             icon={<span>🎁</span>}
