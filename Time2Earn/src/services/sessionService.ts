@@ -338,6 +338,17 @@ export async function approveSessionRequest(
       const currentExp = Number(userData.exp ?? 0);
       const currentSessions = Number(userData.totalSessions ?? 0);
       const currentTotalCredits = Number(userData.totalCreditsEarned ?? 0);
+      const currentStreak = Number(userData.streak ?? 0);
+      const lastSessionDate = String(userData.lastSessionDate || '');
+
+      const todayDate = nowIso.split('T')[0];
+      const yesterdayDate = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      const updatedStreak =
+        lastSessionDate === todayDate
+          ? Math.max(1, currentStreak)
+          : lastSessionDate === yesterdayDate
+          ? currentStreak + 1
+          : 1;
 
       const updatedCredits = currentCredits + creditsAwarded;
       const updatedExp = currentExp + expAwarded;
@@ -354,12 +365,14 @@ export async function approveSessionRequest(
         creditsEarned: creditsAwarded,
       });
 
-      // 2. Update user balances and rank
+      // 2. Update user balances, streak, and rank
       transaction.update(userRef, {
         credits: updatedCredits,
         exp: updatedExp,
         totalSessions: updatedSessions,
         totalCreditsEarned: updatedTotalCredits,
+        streak: updatedStreak,
+        lastSessionDate: todayDate,
         rank: rankResult.currentRank,
       });
 

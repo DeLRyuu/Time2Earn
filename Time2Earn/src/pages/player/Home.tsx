@@ -188,8 +188,8 @@ export const Home: React.FC = () => {
   };
 
   // Streak calculations (Mon to Sun row)
-  const streakCount = currentUser.streak ?? 1;
-  const streakIndex = (streakCount - 1) % 7;
+  const streakCount = currentUser.streak ?? 0;
+  const streakIndex = streakCount > 0 ? (streakCount - 1) % 7 : -1;
   const nextDayName = DAY_NAMES[(streakIndex + 1) % 7];
 
   // Dynamic count of claimable prizes

@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
 import { ArcadeIcon } from '../../components/ui/ArcadeIcon';
 import { RankBadge } from '../../components/ui/RankBadge';
 import { useAuth } from '../../hooks/useAuth';
@@ -7,13 +6,9 @@ import { useConfig } from '../../hooks/useConfig';
 import { usePwaInstall } from '../../lib/pwa';
 import { fetchPlayerSessions } from '../../services/sessionService';
 import { fetchPlayerRedemptions } from '../../services/redemptionService';
-import { fetchPlayerDebt, fetchPlayerDebtRequests, submitDebtPaymentRequest } from '../../services/debtService';
-import { calculateRankProgress, getRankLadder } from '../../lib/ranks';
-import { DEBT_CREDIT_RATE, calculateDebtPaymentPhp } from '../../lib/debts';
-import { useToast } from '../../hooks/useToast';
+import { calculateRankProgress } from '../../lib/ranks';
 import type { SessionRequest } from '../../types/session';
 import type { RedemptionRequest } from '../../types/redemption';
-import type { DebtRecord, DebtPaymentRequest } from '../../types/debt';
 import './Profile.css';
 
 interface ActivityItem {
@@ -34,31 +29,14 @@ const PAGE_SIZE = 8;
 export const Profile: React.FC = () => {
   const { user } = useAuth();
   const { config } = useConfig();
-  const { showToast } = useToast();
   const { isInstallable, isInstalled, promptInstall } = usePwaInstall();
-
-  const handleInstallApp = async () => {
-    const res = await promptInstall();
-    if (res === 'accepted') {
-      showToast('Time2Earn installed to your home screen!', 'success');
-    }
-  };
 
   const [sessions, setSessions] = useState<SessionRequest[]>([]);
   const [redemptions, setRedemptions] = useState<RedemptionRequest[]>([]);
-  const [debt, setDebt] = useState<DebtRecord | null>(null);
-  const [debtRequests, setDebtRequests] = useState<DebtPaymentRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [showAllLadder, setShowAllLadder] = useState(false);
 
-  // Debt Payment Modal State
-  const [isDebtModalOpen, setIsDebtModalOpen] = useState(false);
-  const [creditsToUse, setCreditsToUse] = useState<number>(38);
-  const [isSubmittingDebt, setIsSubmittingDebt] = useState(false);
-
-  // Fallback demo user if not logged in
   const currentUser = useMemo(() => {
     return user || {
       uid: '1DrJrVqcwfULvzDyyLV5S8b8ST03',
@@ -73,42 +51,17 @@ export const Profile: React.FC = () => {
     };
   }, [user]);
 
-  const loadProfileData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [sessData, redempData, debtData, debtReqData] = await Promise.all([
-        fetchPlayerSessions(currentUser.uid, 25),
-        fetchPlayerRedemptions(currentUser.uid, 25),
-        fetchPlayerDebt(currentUser.uid),
-        fetchPlayerDebtRequests(currentUser.uid),
-      ]);
-      setSessions(sessData);
-      setRedemptions(redempData);
-      setDebt(debtData);
-      setDebtRequests(debtReqData);
-    } catch (err) {
-      console.warn('Error fetching player history:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [currentUser.uid]);
-
   useEffect(() => {
     let isMounted = true;
     const loadHistory = async () => {
-      setLoading(true);
       try {
-        const [sessData, redempData, debtData, debtReqData] = await Promise.all([
+        const [sessData, redempData] = await Promise.all([
           fetchPlayerSessions(currentUser.uid, 25),
           fetchPlayerRedemptions(currentUser.uid, 25),
-          fetchPlayerDebt(currentUser.uid),
-          fetchPlayerDebtRequests(currentUser.uid),
         ]);
         if (isMounted) {
           setSessions(sessData);
           setRedemptions(redempData);
-          setDebt(debtData);
-          setDebtRequests(debtReqData);
         }
       } catch (err) {
         console.warn('Error fetching player history:', err);
@@ -123,61 +76,16 @@ export const Profile: React.FC = () => {
     };
   }, [currentUser.uid]);
 
-  const handleSubmitDebtPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!debt || debt.amount <= 0) {
-      showToast('You have no outstanding debt to pay.', 'info');
-      return;
-    }
-    if (creditsToUse <= 0) {
-      showToast('Please enter an amount of tokens greater than 0.', 'error');
-      return;
-    }
-    if (creditsToUse > currentUser.credits) {
-      showToast(`Insufficient tokens. You only have ${currentUser.credits} tokens.`, 'error');
-      return;
-    }
-
-    setIsSubmittingDebt(true);
-    try {
-      await submitDebtPaymentRequest({
-        userId: currentUser.uid,
-        username: currentUser.username,
-        currentDebt: debt.amount,
-        creditsToUse: Number(creditsToUse),
-        userCredits: currentUser.credits,
-      });
-
-      showToast(
-        `Debt payment request submitted! ₱${calculateDebtPaymentPhp(creditsToUse).toFixed(2)} relief pending approval.`,
-        'success'
-      );
-      setIsDebtModalOpen(false);
-      await loadProfileData();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to submit payment request.', 'error');
-    } finally {
-      setIsSubmittingDebt(false);
-    }
-  };
-
-  // Rank progression details
   const rankProgress = useMemo(() => {
     return calculateRankProgress(currentUser.exp, config.rankThresholds);
   }, [currentUser.exp, config.rankThresholds]);
 
-  // Full rank ladder
-  const rankLadder = useMemo(() => {
-    return getRankLadder(currentUser.exp, config.rankThresholds);
-  }, [currentUser.exp, config.rankThresholds]);
-
-  // Unified activity timeline
   const allActivities = useMemo<ActivityItem[]>(() => {
     const sessionItems: ActivityItem[] = sessions.map((s) => ({
       id: `sess-${s.id}`,
       type: 'session',
       title: `PC Session (${s.unitId})`,
-      subtitle: `Paid: ₱${s.amountPaid.toFixed(2)}`,
+      subtitle: `₱${s.amountPaid.toFixed(2)}`,
       timestamp: s.requestedAt,
       status: s.status,
       creditDelta: s.creditsEarned,
@@ -187,7 +95,7 @@ export const Profile: React.FC = () => {
     const redemptionItems: ActivityItem[] = redemptions.map((r) => ({
       id: `redemp-${r.id}`,
       type: 'redemption',
-      title: `Prize: ${r.rewardName}`,
+      title: r.rewardName,
       subtitle: 'Prize claim',
       timestamp: r.requestedAt,
       status: r.status,
@@ -195,20 +103,14 @@ export const Profile: React.FC = () => {
       badgeLabel: `-${r.creditCost} tokens`,
     }));
 
-    const combined = [...sessionItems, ...redemptionItems];
-    return combined.sort(
+    return [...sessionItems, ...redemptionItems].sort(
       (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
     );
   }, [sessions, redemptions]);
 
-  // Filtered activity by active tab
   const filteredActivities = useMemo(() => {
-    if (activeTab === 'sessions') {
-      return allActivities.filter((a) => a.type === 'session');
-    }
-    if (activeTab === 'redemptions') {
-      return allActivities.filter((a) => a.type === 'redemption');
-    }
+    if (activeTab === 'sessions') return allActivities.filter((a) => a.type === 'session');
+    if (activeTab === 'redemptions') return allActivities.filter((a) => a.type === 'redemption');
     return allActivities;
   }, [allActivities, activeTab]);
 
@@ -223,7 +125,6 @@ export const Profile: React.FC = () => {
       return d.toLocaleDateString(undefined, {
         month: 'short',
         day: 'numeric',
-        year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
       });
@@ -234,250 +135,80 @@ export const Profile: React.FC = () => {
 
   return (
     <div className="profile-view">
-      {/* 1. Header & Identity */}
+      {/* 1. Minimal Header */}
       <div className="profile-head">
-        <div>
-          <h1>Player profile</h1>
-          <p className="profile-sub">
-            Track your personal ranking ladder, tokens, and verified shop activity.
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <h1>{currentUser.username}</h1>
+          <RankBadge rank={currentUser.rank} size="sm" />
         </div>
+        {isInstallable && !isInstalled && (
+          <button
+            type="button"
+            className="btn"
+            style={{ background: 'var(--y)' }}
+            onClick={() => promptInstall()}
+          >
+            Install app
+          </button>
+        )}
       </div>
 
-      {/* 2. Overview Stat Grid */}
+      {/* 2. Stats */}
       <div className="profile-stats-grid">
-        {/* Spendable Tokens */}
         <div className="profile-stat-card tokens">
           <div className="stat-icon-tile tokens">
-            <ArcadeIcon name="gamepad" size={28} />
+            <ArcadeIcon name="gamepad" size={26} />
           </div>
           <div className="stat-info">
-            <span className="stat-label">Spendable tokens</span>
+            <span className="stat-label">Tokens</span>
             <span className="stat-val" style={{ color: 'var(--y)' }}>
               {currentUser.credits.toLocaleString()}
             </span>
           </div>
         </div>
 
-        {/* Current Rank */}
-        <div className="profile-stat-card">
-          <div className="stat-icon-tile rank">
-            <ArcadeIcon name="crown" size={28} />
-          </div>
-          <div className="stat-info">
-            <span className="stat-label">Current rank</span>
-            <div style={{ marginTop: '2px' }}>
-              <RankBadge rank={currentUser.rank} size="sm" />
-            </div>
-          </div>
-        </div>
-
-        {/* Lifetime EXP */}
         <div className="profile-stat-card">
           <div className="stat-icon-tile exp">
-            <ArcadeIcon name="bolt" size={28} />
+            <ArcadeIcon name="bolt" size={26} />
           </div>
           <div className="stat-info">
-            <span className="stat-label">Lifetime EXP</span>
+            <span className="stat-label">EXP</span>
             <span className="stat-val" style={{ color: 'var(--v)' }}>
               {currentUser.exp.toLocaleString()}
             </span>
           </div>
         </div>
 
-        {/* Active Streak */}
         <div className="profile-stat-card">
           <div className="stat-icon-tile streak">
-            <ArcadeIcon name="flame" size={28} />
+            <ArcadeIcon name="flame" size={26} />
           </div>
           <div className="stat-info">
-            <span className="stat-label">Active streak</span>
+            <span className="stat-label">Streak</span>
             <span className="stat-val" style={{ color: 'var(--r)' }}>
-              {currentUser.streak || 0} {currentUser.streak === 1 ? 'day' : 'days'}
+              {currentUser.streak || 0}d
             </span>
           </div>
         </div>
       </div>
 
-      {/* 3. Rank Progression Ladder */}
+      {/* 3. Rank Progress */}
       <div className="profile-panel">
-        <div className="panel-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h2 className="panel-title">Rank progression ladder</h2>
-            <span
-              className="status-pill"
-              style={{ background: 'var(--v)', color: 'var(--on)' }}
-            >
-              {rankProgress.isMaxRank ? 'Max tier' : `Next: ${rankProgress.nextRank}`}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="btn"
-            style={{
-              background: 'var(--panel2)',
-              color: 'var(--ink)',
-              padding: '6px 14px',
-              fontSize: '14px',
-            }}
-            onClick={() => setShowAllLadder((prev) => !prev)}
-          >
-            {showAllLadder ? 'Collapse ladder' : 'View all 12 tiers'}
-          </button>
-        </div>
-
-        {/* Segmented Tier Progress Meter */}
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 700, marginBottom: '6px' }}>
-            <span>
-              {rankProgress.isMaxRank ? 'Master of Time2Earn' : `Progress to ${rankProgress.nextRank}`}
-            </span>
-            <span style={{ color: 'var(--mute)' }}>
-              {rankProgress.isMaxRank
-                ? 'Highest rank achieved'
-                : `${rankProgress.expRemaining.toLocaleString()} EXP needed`}
-            </span>
-          </div>
-          <div className="hud-bar" style={{ height: '14px' }}>
-            <div
-              className="hud-bar-fill"
-              style={{ width: `${rankProgress.progressPercent}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Ladder Rows */}
-        <div className="ladder-list">
-          {(showAllLadder
-            ? rankLadder
-            : rankLadder
-                .filter((t) => t.status === 'current' || t.status === 'reached')
-                .slice(-3)
-                .concat(rankLadder.filter((t) => t.status === 'locked').slice(0, 2))
-          ).map((tier) => {
-            const isCurrent = tier.status === 'current';
-            const isReached = tier.status === 'reached';
-
-            return (
-              <div
-                key={tier.name}
-                className={`ladder-item ${isCurrent ? 'current' : isReached ? 'reached' : 'locked'}`}
-              >
-                <div className="ladder-left">
-                  <ArcadeIcon
-                    name={isCurrent ? 'crown' : isReached ? 'check' : 'lock'}
-                    size={20}
-                    style={{
-                      color: isCurrent ? 'var(--y)' : isReached ? 'var(--g)' : 'var(--mute)',
-                    }}
-                  />
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <RankBadge rank={tier.name} size="sm" />
-                      {isCurrent && (
-                        <span className="status-pill approved" style={{ fontSize: '11px' }}>
-                          Current
-                        </span>
-                      )}
-                    </div>
-                    <div style={{ fontSize: '13px', color: 'var(--mute)', marginTop: '2px' }}>
-                      Threshold: {tier.threshold.toLocaleString()} EXP
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ textAlign: 'right', fontWeight: 800 }}>
-                  {isReached && <span className="status-pill approved">Reached</span>}
-                  {isCurrent && (
-                    <span style={{ color: 'var(--y)', fontFamily: 'Lilita One', fontSize: '16px' }}>
-                      Active
-                    </span>
-                  )}
-                  {tier.status === 'locked' && (
-                    <span style={{ fontSize: '13px', color: 'var(--mute)' }}>
-                      Need {tier.expNeeded.toLocaleString()} EXP
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 4. Shop Debt Account */}
-      <div className={`debt-card ${debt && debt.amount > 0 ? 'has-debt' : ''}`}>
-        <div className="panel-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h2 className="panel-title">Shop debt account</h2>
-            {debt && debt.isRestricted && (
-              <span className="status-pill rejected">Claims restricted</span>
-            )}
-          </div>
-          <span
-            className="status-pill"
-            style={{
-              background: debt && debt.amount > 0 ? 'var(--r)' : 'var(--g)',
-              color: debt && debt.amount > 0 ? '#ffffff' : 'var(--on)',
-            }}
-          >
-            {debt && debt.amount > 0 ? `₱${debt.amount.toFixed(2)} (${debt.tier})` : 'Clear (₱0.00)'}
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 800 }}>
+          <span>{rankProgress.isMaxRank ? 'Max rank' : `Next: ${rankProgress.nextRank}`}</span>
+          <span style={{ color: 'var(--mute)' }}>
+            {rankProgress.isMaxRank ? 'Max' : `${rankProgress.expRemaining.toLocaleString()} EXP to go`}
           </span>
         </div>
-
-        {debt && debt.amount > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <p style={{ margin: 0, fontSize: '15px' }}>
-              You have an outstanding shop balance of <strong>₱{debt.amount.toFixed(2)}</strong>.
-              {debt.daysOverdue > 0 && ` Overdue by ${debt.daysOverdue} days.`}
-            </p>
-
-            {debt.isRestricted && (
-              <div className="debt-banner danger">
-                <ArcadeIcon name="lock" size={20} />
-                <span>
-                  High debt restriction active (₱30+). Playtime session claims and reward redemptions are locked until debt is below ₱30.00.
-                </span>
-              </div>
-            )}
-
-            {debtRequests.some((r) => r.status === 'pending') && (
-              <div className="debt-banner warning">
-                <ArcadeIcon name="clock" size={20} />
-                <span>
-                  You have a pending debt payment of ₱{debtRequests.find((r) => r.status === 'pending')?.phpEquivalent.toFixed(2)} ({debtRequests.find((r) => r.status === 'pending')?.creditsToUse} tokens) awaiting staff approval.
-                </span>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '6px' }}>
-              <span style={{ fontSize: '14px', color: 'var(--mute)', fontWeight: 700 }}>
-                Rate: 1 token = ₱{DEBT_CREDIT_RATE} debt relief
-              </span>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setCreditsToUse(Math.min(currentUser.credits, Math.ceil(debt.amount / DEBT_CREDIT_RATE)));
-                  setIsDebtModalOpen(true);
-                }}
-                disabled={currentUser.credits <= 0 || debtRequests.some((r) => r.status === 'pending')}
-              >
-                {debtRequests.some((r) => r.status === 'pending') ? 'Payment pending approval' : 'Pay debt with tokens'}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <p style={{ margin: 0, fontSize: '15px', color: 'var(--mute)' }}>
-            Your account is completely clear of shop debts. When debts occur, payments can be made with spendable tokens at <strong>₱{DEBT_CREDIT_RATE} per token</strong>.
-          </p>
-        )}
+        <div className="hud-bar" style={{ height: '14px' }}>
+          <div className="hud-bar-fill" style={{ width: `${rankProgress.progressPercent}%` }} />
+        </div>
       </div>
 
-      {/* 5. Activity & History Timeline */}
+      {/* 4. Activity */}
       <div className="profile-panel">
         <div className="panel-header">
-          <h2 className="panel-title">Activity & history</h2>
+          <h2 className="panel-title">Activity</h2>
           <div className="filter-tabs">
             <button
               type="button"
@@ -510,14 +241,8 @@ export const Profile: React.FC = () => {
             ))}
           </div>
         ) : filteredActivities.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--mute)' }}>
-            <ArcadeIcon name="gamepad" size={48} style={{ margin: '0 auto 12px' }} />
-            <h3 style={{ fontFamily: 'Lilita One', fontSize: '20px', margin: 0, color: 'var(--ink)' }}>
-              No activity records found
-            </h3>
-            <p style={{ fontSize: '14px', margin: '6px 0 0' }}>
-              Your session claims and prize redemptions will appear here once submitted.
-            </p>
+          <div style={{ textAlign: 'center', padding: '28px 16px', color: 'var(--mute)', fontSize: '14px' }}>
+            No activity yet.
           </div>
         ) : (
           <div className="activity-list">
@@ -525,7 +250,7 @@ export const Profile: React.FC = () => {
               <div key={act.id} className="activity-row">
                 <div className="activity-left">
                   <div className={`activity-icon-tile ${act.type}`}>
-                    <ArcadeIcon name={act.type === 'session' ? 'clock' : 'gift'} size={24} />
+                    <ArcadeIcon name={act.type === 'session' ? 'clock' : 'gift'} size={22} />
                   </div>
                   <div className="activity-meta">
                     <span className="activity-title">{act.title}</span>
@@ -558,129 +283,12 @@ export const Profile: React.FC = () => {
                 }}
                 onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
               >
-                Load more activity ({filteredActivities.length - visibleCount} remaining)
+                Load more ({filteredActivities.length - visibleCount})
               </button>
             )}
           </div>
         )}
       </div>
-
-      {/* 6. Security & Credentials Box */}
-      <div className="profile-panel">
-        <div className="panel-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <ArcadeIcon name="shield" size={22} style={{ color: 'var(--v)' }} />
-            <h2 className="panel-title">Security & credentials</h2>
-          </div>
-        </div>
-        <p style={{ margin: 0, fontSize: '15px', color: 'var(--mute)', lineHeight: 1.5 }}>
-          Time2Earn uses secure, staff-assisted credential recovery to safeguard your tokens and rank against unauthorized access. If you need to change your password or verify account credentials, please visit the shop counter and present your username to staff.
-        </p>
-      </div>
-
-      {/* 7. App Installation & QR */}
-      <div className="profile-panel">
-        <div className="panel-header">
-          <h2 className="panel-title">App installation & desk QR</h2>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <Link to="/qr" style={{ textDecoration: 'none' }}>
-              <button
-                type="button"
-                className="btn"
-                style={{ background: 'var(--panel2)', color: 'var(--ink)' }}
-              >
-                Shop desk QR
-              </button>
-            </Link>
-            {isInstallable && !isInstalled && (
-              <button
-                type="button"
-                className="btn"
-                style={{ background: 'var(--y)' }}
-                onClick={handleInstallApp}
-              >
-                Install app
-              </button>
-            )}
-          </div>
-        </div>
-        <p style={{ margin: 0, fontSize: '15px', color: 'var(--mute)' }}>
-          {isInstalled
-            ? 'Running as installed standalone application.'
-            : 'Install Time2Earn to your device home screen for 1-tap instant access at your gaming station.'}
-        </p>
-      </div>
-
-      {/* Pay Debt with Tokens Modal */}
-      {isDebtModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsDebtModalOpen(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h2>Pay debt with tokens</h2>
-            <form onSubmit={handleSubmitDebtPayment} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="modal-summary">
-                <div className="modal-row">
-                  <span>Current shop debt</span>
-                  <b style={{ color: 'var(--r)' }}>₱{debt?.amount.toFixed(2)}</b>
-                </div>
-                <div className="modal-row">
-                  <span>Your token balance</span>
-                  <b style={{ color: 'var(--y)' }}>{currentUser.credits.toLocaleString()} tokens</b>
-                </div>
-                <div className="modal-row total">
-                  <span>Conversion rate</span>
-                  <b>1 token = ₱{DEBT_CREDIT_RATE}</b>
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: 800, color: 'var(--mute)', marginBottom: '6px' }}>
-                  Tokens to use
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max={currentUser.credits}
-                  required
-                  value={creditsToUse}
-                  onChange={(e) => setCreditsToUse(Math.max(1, Number(e.target.value)))}
-                  className="field"
-                  style={{ width: '100%' }}
-                />
-              </div>
-
-              <div className="modal-summary">
-                <div className="modal-row">
-                  <span>Debt relief preview</span>
-                  <b style={{ color: 'var(--g)' }}>₱{calculateDebtPaymentPhp(creditsToUse).toFixed(2)}</b>
-                </div>
-                <div className="modal-row total">
-                  <span>Remaining debt</span>
-                  <b>₱{Math.max(0, (debt?.amount || 0) - calculateDebtPaymentPhp(creditsToUse)).toFixed(2)}</b>
-                </div>
-              </div>
-
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ background: 'var(--panel2)', color: 'var(--ink)' }}
-                  onClick={() => setIsDebtModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn"
-                  style={{ background: 'var(--g)' }}
-                  disabled={isSubmittingDebt}
-                >
-                  {isSubmittingDebt ? 'Submitting...' : 'Submit payment request'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
