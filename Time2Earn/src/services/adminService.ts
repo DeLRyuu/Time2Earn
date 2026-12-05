@@ -52,6 +52,7 @@ export interface PlayerOverviewRecord {
   isBanned: boolean;
   debtAmount: number;
   debtTier: string;
+  password?: string;
 }
 
 export interface PlayerDetailsRecord extends PlayerOverviewRecord {
@@ -279,6 +280,7 @@ export async function fetchAdminPlayers(): Promise<PlayerOverviewRecord[]> {
         isBanned: Boolean(data.isBanned),
         debtAmount: 0, // Debts collection queried in detail view
         debtTier: 'none',
+        password: data.password ? String(data.password) : undefined,
       };
     });
   }

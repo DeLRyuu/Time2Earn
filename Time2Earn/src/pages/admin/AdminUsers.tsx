@@ -508,6 +508,27 @@ export const AdminUsers: React.FC = () => {
               </div>
             </div>
 
+            {/* Player Password */}
+            <div className="admin-row">
+              <div>
+                <div className="admin-stat-label">Password</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '15px', marginTop: '2px' }}>
+                  {selectedPlayerDetails.password || 'Not stored'}
+                </div>
+              </div>
+              {selectedPlayerDetails.password && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(selectedPlayerDetails.password || '');
+                  }}
+                >
+                  Copy
+                </Button>
+              )}
+            </div>
+
             {/* Recent Sessions */}
             <div>
               <div style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>

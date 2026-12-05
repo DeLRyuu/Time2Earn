@@ -2,6 +2,8 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import type { WheelPrize } from '../../types/wheel';
 import type { AuthUser } from '../../types/auth';
 import { pickWeightedWheelPrize, claimDailySpinPrize } from '../../services/wheelService';
+import wheelSpinSfx from '../../assets/sfx/wheel-spin.mp3';
+import wheelWinSfx from '../../assets/sfx/wheel-win.mp3';
 import './SpinWheelModal.css';
 
 interface SpinWheelModalProps {
@@ -25,32 +27,6 @@ function describeSlice(cx: number, cy: number, r: number, startAngle: number, en
   const end = polarToCartesian(cx, cy, r, startAngle);
   const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
   return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x} ${end.y} Z`;
-}
-
-function playSpinResultSound(isWin: boolean) {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const notes = isWin ? [523.25, 659.25, 783.99, 1046.5] : [330, 261.63];
-
-    notes.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const start = ctx.currentTime + idx * 0.09;
-      osc.type = isWin ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.3);
-    });
-  } catch {
-    // Audio playback blocked or unsupported
-  }
 }
 
 const CONFETTI_COLORS = ['#FFC93C', '#36D9A0', '#5CC8FF', '#B39CFF', '#FF5A5F'];
@@ -77,10 +53,16 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
   const [wonPrize, setWonPrize] = useState<WheelPrize | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const rafRef = useRef<number | null>(null);
+  const spinAudioRef = useRef<HTMLAudioElement | null>(null);
+  const winAudioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
+    const spinAudio = spinAudioRef.current;
+    const winAudio = winAudioRef.current;
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (spinAudio) spinAudio.pause();
+      if (winAudio) winAudio.pause();
     };
   }, []);
 
@@ -104,6 +86,21 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
 
     setSpinning(true);
 
+    try {
+      if (!spinAudioRef.current) {
+        spinAudioRef.current = new Audio(wheelSpinSfx);
+        spinAudioRef.current.loop = true;
+      }
+      if (!winAudioRef.current) {
+        winAudioRef.current = new Audio(wheelWinSfx);
+        winAudioRef.current.load();
+      }
+      spinAudioRef.current.currentTime = 0;
+      void spinAudioRef.current.play();
+    } catch {
+      // ignore autoplay blocks
+    }
+
     const tick = (now: number) => {
       const elapsed = now - startTime;
       const progress = Math.min(1, elapsed / durationMs);
@@ -116,11 +113,23 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
         rafRef.current = requestAnimationFrame(tick);
       } else {
         rafRef.current = null;
+        if (spinAudioRef.current) {
+          spinAudioRef.current.pause();
+          spinAudioRef.current.currentTime = 0;
+        }
+        try {
+          if (!winAudioRef.current) {
+            winAudioRef.current = new Audio(wheelWinSfx);
+          }
+          winAudioRef.current.currentTime = 0;
+          void winAudioRef.current.play();
+        } catch {
+          // ignore
+        }
         void (async () => {
           try {
             await claimDailySpinPrize(user, chosen);
             setWonPrize(chosen);
-            playSpinResultSound(chosen.type !== 'none');
             if (onClaimed) await onClaimed();
           } catch (err) {
             setErrorMsg(err instanceof Error ? err.message : 'Failed to claim spin reward.');
