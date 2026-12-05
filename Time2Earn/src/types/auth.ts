@@ -11,11 +11,15 @@ export interface AuthUser {
   isRestricted: boolean;
   mustChangePassword?: boolean;
   lastLoginAt?: string;
+  lastLoginDate?: string;
   birthday?: string;
   totalSessions?: number;
   totalCreditsEarned?: number;
   streak?: number;
+  recoverableStreak?: number;
   streakRecoveryCharges?: number;
+  streakRecoveryMonth?: string;
+  lastSpinDate?: string;
 }
 
 export interface UserSession {

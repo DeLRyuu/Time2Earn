@@ -9,6 +9,7 @@ import {
   runTransaction,
   orderBy,
   limit,
+  onSnapshot,
 } from 'firebase/firestore';
 import { db, hasValidFirebaseConfig } from '../lib/firebase';
 import type { DebtRecord, DebtPaymentRequest, DebtHistoryRecord } from '../types/debt';
@@ -190,6 +191,37 @@ export async function fetchPlayerDebt(userId: string): Promise<DebtRecord | null
   }
   const local = getLocalDebts();
   return local.find((d) => d.userId === userId) || null;
+}
+
+/**
+ * 1a. PLAYER: Subscribe to player's live debt record
+ */
+export function subscribePlayerDebt(
+  userId: string,
+  onData: (debt: DebtRecord | null) => void
+): () => void {
+  if (!hasValidFirebaseConfig) {
+    const local = getLocalDebts();
+    onData(local.find((d) => d.userId === userId) || null);
+    return () => {};
+  }
+
+  return onSnapshot(doc(db, 'debts', userId), (snap) => {
+    if (!snap.exists()) {
+      onData(null);
+      return;
+    }
+    const data = snap.data();
+    onData({
+      userId: snap.id,
+      username: String(data.username || ''),
+      amount: Number(data.amount ?? 0),
+      tier: (data.tier as DebtRecord['tier']) || 'none',
+      daysOverdue: Number(data.daysOverdue ?? 0),
+      isRestricted: Boolean(data.isRestricted),
+      updatedAt: String(data.updatedAt || ''),
+    });
+  });
 }
 
 /**
@@ -461,10 +493,12 @@ export async function approveDebtPaymentRequest(
         Number(reqData.rateUsed || DEBT_CREDIT_RATE)
       );
 
-      // 1. Deduct credits from user
+      // 1. Deduct credits & sync debt fields on user
       txn.update(userRef, {
         credits: currentCredits - creditsToUse,
         isRestricted,
+        debtAmount: remainingDebt,
+        debtTier: newTier,
       });
 
       // 2. Update debt record

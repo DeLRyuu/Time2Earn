@@ -13,6 +13,8 @@ import { AuthContext } from './authContextDef';
 import { assertRateLimit, RATE_LIMITS } from '../lib/rateLimit';
 import { getRegisteredUsers } from '../pages/auth/authRegistration';
 import { usernameToAuthEmail } from '../lib/authEmail';
+import { evaluateDailyLoginStreak } from '../lib/streak';
+import { getLocalStreakCache, saveLocalStreakCache } from '../services/wheelService';
 
 const SESSION_STORAGE_KEY = 't2e_auth_session';
 
@@ -31,11 +33,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [error, setError] = useState<string | null>(null);
 
   const sanitizeUserData = useCallback((docId: string, data: Record<string, unknown>): AuthUser => {
+    const cached = getLocalStreakCache(docId);
+    const evalResult = evaluateDailyLoginStreak({
+      streak: cached?.streak ?? (data.streak !== undefined ? Number(data.streak) : 0),
+      lastLoginDate: cached?.lastLoginDate || (data.lastLoginDate ? String(data.lastLoginDate) : undefined),
+      recoverableStreak: cached?.recoverableStreak ?? (data.recoverableStreak !== undefined ? Number(data.recoverableStreak) : 0),
+      streakRecoveryCharges: cached?.streakRecoveryCharges ?? (data.streakRecoveryCharges !== undefined ? Number(data.streakRecoveryCharges) : 3),
+      streakRecoveryMonth: cached?.streakRecoveryMonth || (data.streakRecoveryMonth ? String(data.streakRecoveryMonth) : undefined),
+    });
+
+    if (evalResult.changed) {
+      saveLocalStreakCache(docId, {
+        streak: evalResult.streak,
+        lastLoginDate: evalResult.lastLoginDate,
+        recoverableStreak: evalResult.recoverableStreak,
+        streakRecoveryCharges: evalResult.streakRecoveryCharges,
+        streakRecoveryMonth: evalResult.streakRecoveryMonth,
+      });
+    }
+
     return {
       uid: docId,
       username: String(data.username || ''),
       role: data.role === 'admin' ? 'admin' : 'user',
-      credits: Number(data.credits ?? 0),
+      credits: cached?.credits ?? Number(data.credits ?? 0),
       exp: Number(data.exp ?? 0),
       rank: String(data.rank || 'Newbie'),
       isBanned: Boolean(data.isBanned),
@@ -44,8 +65,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       birthday: data.birthday ? String(data.birthday) : undefined,
       totalSessions: data.totalSessions ? Number(data.totalSessions) : undefined,
       totalCreditsEarned: data.totalCreditsEarned ? Number(data.totalCreditsEarned) : undefined,
-      streak: data.streak ? Number(data.streak) : undefined,
-      streakRecoveryCharges: data.streakRecoveryCharges ? Number(data.streakRecoveryCharges) : undefined,
+      streak: evalResult.streak,
+      recoverableStreak: evalResult.recoverableStreak,
+      streakRecoveryCharges: evalResult.streakRecoveryCharges,
+      streakRecoveryMonth: evalResult.streakRecoveryMonth,
+      lastLoginDate: evalResult.lastLoginDate,
+      lastSpinDate: cached?.lastSpinDate || (data.lastSpinDate ? String(data.lastSpinDate) : undefined),
       lastLoginAt: data.lastLoginAt ? String(data.lastLoginAt) : undefined,
     };
   }, []);

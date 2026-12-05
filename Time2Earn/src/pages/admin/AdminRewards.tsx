@@ -13,7 +13,9 @@ import {
   updateAdminReward,
   toggleAdminRewardActive,
 } from '../../services/adminService';
+import { fetchWheelConfig, saveWheelConfig } from '../../services/wheelService';
 import type { RewardItem } from '../../types/rewards';
+import type { WheelPrize, WheelPrizeType } from '../../types/wheel';
 
 const RANKS = [
   'Newbie',
@@ -58,6 +60,10 @@ export const AdminRewards: React.FC = () => {
   // Toggle Confirm Modal
   const [toggleTarget, setToggleTarget] = useState<RewardItem | null>(null);
 
+  // Spin Wheel State
+  const [wheelPrizes, setWheelPrizes] = useState<WheelPrize[]>([]);
+  const [savingWheel, setSavingWheel] = useState(false);
+
   const loadRewards = useCallback(async () => {
     setLoading(true);
     try {
@@ -74,8 +80,14 @@ export const AdminRewards: React.FC = () => {
     let isMounted = true;
     const fetchInitial = async () => {
       try {
-        const data = await fetchAdminRewards();
-        if (isMounted) setRewards(data);
+        const [data, wheelData] = await Promise.all([
+          fetchAdminRewards(),
+          fetchWheelConfig(),
+        ]);
+        if (isMounted) {
+          setRewards(data);
+          setWheelPrizes(wheelData);
+        }
       } catch (err) {
         console.warn('Initial admin rewards error:', err);
       } finally {
@@ -187,6 +199,46 @@ export const AdminRewards: React.FC = () => {
     }
   };
 
+  const handleAddWheelSlice = () => {
+    setWheelPrizes((prev) => [
+      ...prev,
+      {
+        id: `w-${Date.now()}`,
+        label: '10 Tokens',
+        type: 'tokens',
+        value: 10,
+        chancePercent: 10,
+        color: '#FFC93C',
+        isActive: true,
+      },
+    ]);
+  };
+
+  const handleUpdateWheelSlice = (id: string, patch: Partial<WheelPrize>) => {
+    setWheelPrizes((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  };
+
+  const handleRemoveWheelSlice = (id: string) => {
+    setWheelPrizes((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const handleSaveWheel = async () => {
+    if (!currentAdmin) return;
+    setSavingWheel(true);
+    try {
+      await saveWheelConfig(wheelPrizes, currentAdmin);
+      showToast('Spin the Wheel prizes saved!', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to save wheel.', 'error');
+    } finally {
+      setSavingWheel(false);
+    }
+  };
+
+  const totalWheelPercent = wheelPrizes
+    .filter((p) => p.isActive)
+    .reduce((sum, p) => sum + Number(p.chancePercent || 0), 0);
+
   const filteredRewards = rewards.filter((r) => {
     if (categoryFilter === 'ALL') return true;
     if (categoryFilter === 'INACTIVE') return !r.isActive;
@@ -209,19 +261,116 @@ export const AdminRewards: React.FC = () => {
 
       {/* 2. Filter Tabs */}
       <div className="admin-tabs">
-        {['ALL', 'PLAY-TIME', 'SNACK-PACK', 'GAME TOP-UP', 'INACTIVE'].map((tab) => (
+        {['ALL', 'PLAY-TIME', 'SNACK-PACK', 'GAME TOP-UP', 'INACTIVE', 'SPIN WHEEL'].map((tab) => (
           <button
             key={tab}
             type="button"
             className={`admin-tab ${categoryFilter === tab ? 'active' : ''}`}
             onClick={() => setCategoryFilter(tab)}
           >
-            {tab === 'INACTIVE' ? 'Inactive' : tab}
+            {tab === 'INACTIVE' ? 'Inactive' : tab === 'SPIN WHEEL' ? 'Spin Wheel' : tab}
           </button>
         ))}
       </div>
 
-      {/* 3. Rewards Grid / List */}
+      {/* 3. Spin Wheel Manager OR Rewards List */}
+      {categoryFilter === 'SPIN WHEEL' ? (
+        <Card
+          variant="default"
+          header={
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: '8px' }}>
+              <span>Spin the Wheel prizes (Total: {totalWheelPercent}%)</span>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <Button variant="secondary" size="sm" onClick={handleAddWheelSlice}>
+                  + Add Slice
+                </Button>
+                <Button variant="primary" size="sm" isLoading={savingWheel} onClick={handleSaveWheel}>
+                  Save Wheel
+                </Button>
+              </div>
+            </div>
+          }
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {wheelPrizes.map((slice) => (
+              <div key={slice.id} className="admin-row">
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '10px', flex: 1 }}>
+                  <div>
+                    <label className="admin-label">Label</label>
+                    <input
+                      type="text"
+                      className="admin-input"
+                      value={slice.label}
+                      onChange={(e) => handleUpdateWheelSlice(slice.id, { label: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">Type</label>
+                    <select
+                      className="admin-input"
+                      value={slice.type}
+                      onChange={(e) => handleUpdateWheelSlice(slice.id, { type: e.target.value as WheelPrizeType })}
+                    >
+                      <option value="tokens">Tokens</option>
+                      <option value="playtime">Playtime (min)</option>
+                      <option value="reward">Reward</option>
+                      <option value="none">No Prize</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="admin-label">Value</label>
+                    <input
+                      type="number"
+                      min="0"
+                      className="admin-input"
+                      value={slice.value}
+                      onChange={(e) => handleUpdateWheelSlice(slice.id, { value: Math.max(0, Number(e.target.value)) })}
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">Win %</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      className="admin-input"
+                      value={slice.chancePercent}
+                      onChange={(e) => handleUpdateWheelSlice(slice.id, { chancePercent: Math.max(0, Number(e.target.value)) })}
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">Color</label>
+                    <input
+                      type="color"
+                      className="admin-input"
+                      style={{ height: '40px', padding: '4px' }}
+                      value={slice.color}
+                      onChange={(e) => handleUpdateWheelSlice(slice.id, { color: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="admin-row-right">
+                  <Button
+                    variant={slice.isActive ? 'secondary' : 'ghost'}
+                    size="sm"
+                    onClick={() => handleUpdateWheelSlice(slice.id, { isActive: !slice.isActive })}
+                  >
+                    {slice.isActive ? 'Active' : 'Off'}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => handleRemoveWheelSlice(slice.id)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : (
       <Card variant="default">
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -320,6 +469,7 @@ export const AdminRewards: React.FC = () => {
           </div>
         )}
       </Card>
+      )}
 
       {/* Create / Edit Reward Modal */}
       <Modal

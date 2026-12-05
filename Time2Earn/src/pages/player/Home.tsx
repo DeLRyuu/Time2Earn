@@ -2,14 +2,18 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArcadeIcon } from '../../components/ui/ArcadeIcon';
 import { RankUpCelebrationModal } from '../../components/common/RankUpCelebrationModal';
+import { SpinWheelModal } from '../../components/common/SpinWheelModal';
 import { useAuth } from '../../hooks/useAuth';
 import { useConfig } from '../../hooks/useConfig';
 import { useToast } from '../../hooks/useToast';
 import { calculateRankProgress } from '../../lib/ranks';
 import { calculateCreditPreview } from '../../lib/credits';
+import { getMondayWeekIndex, STREAK_RECOVERY_COST, STREAK_RECOVERY_MAX_PER_MONTH } from '../../lib/streak';
 import { submitSessionRequest, fetchPlayerSessions } from '../../services/sessionService';
 import { BACKUP_REWARDS } from '../../services/redemptionService';
+import { fetchWheelConfig, hasSpunToday, recoverUserStreak } from '../../services/wheelService';
 import type { SessionRequest } from '../../types/session';
+import type { WheelPrize } from '../../types/wheel';
 import tokenCoinImg from '../../assets/token/token-coin.png';
 import streakImg from '../../assets/streak/streak.png';
 import './Home.css';
@@ -19,9 +23,14 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export const Home: React.FC = () => {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { config } = useConfig();
   const { showToast } = useToast();
+
+  const [wheelPrizes, setWheelPrizes] = useState<WheelPrize[]>([]);
+  const [isWheelOpen, setIsWheelOpen] = useState(false);
+  const [recoveringStreak, setRecoveringStreak] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
 
   // Insert Coin State
   const [pesosInput, setPesosInput] = useState<string>('');
@@ -187,10 +196,41 @@ export const Home: React.FC = () => {
     }
   };
 
-  // Streak calculations (Mon to Sun row)
+  // Streak calculations (aligned to real local calendar day of week: Mon=0 .. Sun=6)
+  const todayIdx = getMondayWeekIndex();
   const streakCount = currentUser.streak ?? 0;
-  const streakIndex = streakCount > 0 ? (streakCount - 1) % 7 : -1;
-  const nextDayName = DAY_NAMES[(streakIndex + 1) % 7];
+  const recoverableStreak = currentUser.recoverableStreak ?? 0;
+  const recoveryCharges = currentUser.streakRecoveryCharges ?? STREAK_RECOVERY_MAX_PER_MONTH;
+  const nextDayName = DAY_NAMES[(todayIdx + 1) % 7];
+  const canSpinToday = Boolean(user && !hasSpunToday(currentUser) && wheelPrizes.some((p) => p.isActive));
+
+  useEffect(() => {
+    let active = true;
+    fetchWheelConfig().then((prizes) => {
+      if (!active) return;
+      setWheelPrizes(prizes);
+      if (user && !hasSpunToday(user) && prizes.some((p) => p.isActive)) {
+        setIsWheelOpen(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const handleRecoverStreak = async () => {
+    if (!user) return;
+    setRecoveringStreak(true);
+    setRecoveryError(null);
+    try {
+      await recoverUserStreak(currentUser);
+      await refreshUser();
+    } catch (err) {
+      setRecoveryError(err instanceof Error ? err.message : 'Recovery failed.');
+    } finally {
+      setRecoveringStreak(false);
+    }
+  };
 
   // Dynamic count of claimable prizes
   const claimableCount = useMemo(() => {
@@ -253,8 +293,9 @@ export const Home: React.FC = () => {
 
           <div className="days" aria-label="Streak Days">
             {WEEKDAYS.map((day, idx) => {
-              const isHit = idx <= streakIndex;
-              const isNext = idx === (streakIndex + 1) % 7;
+              const daysAgo = (todayIdx - idx + 7) % 7;
+              const isHit = streakCount > 0 && daysAgo < Math.min(streakCount, 7);
+              const isNext = streakCount === 0 ? idx === todayIdx : idx === (todayIdx + 1) % 7;
               const cls = isHit ? 'hit' : isNext ? 'next' : '';
               return (
                 <span key={day} className={cls} title={`${day}: ${isHit ? 'Completed' : isNext ? 'Next goal' : 'Upcoming'}`}>
@@ -264,7 +305,43 @@ export const Home: React.FC = () => {
             })}
           </div>
 
-          <p className="m">Check in {nextDayName} to reach {streakCount + 1}.</p>
+          {recoverableStreak > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <p className="m">
+                Missed a day! Recover {recoverableStreak}-day streak for {STREAK_RECOVERY_COST} tokens ({recoveryCharges}/{STREAK_RECOVERY_MAX_PER_MONTH} left this month).
+              </p>
+              {recoveryError && (
+                <p style={{ color: 'var(--r)', fontSize: '13px', fontWeight: 700 }}>{recoveryError}</p>
+              )}
+              <button
+                type="button"
+                className="btn"
+                style={{ background: 'var(--y)', padding: '6px 12px', minHeight: '36px', fontSize: '14px' }}
+                onClick={handleRecoverStreak}
+                disabled={recoveringStreak || recoveryCharges <= 0 || currentUser.credits < STREAK_RECOVERY_COST}
+              >
+                {recoveringStreak ? 'Recovering...' : `Recover Streak (${STREAK_RECOVERY_COST} tokens)`}
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <p className="m">
+                {streakCount > 0
+                  ? `Come back ${nextDayName} to reach ${streakCount + 1}.`
+                  : `Log in today (${DAY_NAMES[todayIdx]}) to start your streak.`}
+              </p>
+              {canSpinToday && (
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ background: 'var(--g)', padding: '6px 12px', minHeight: '36px', fontSize: '14px' }}
+                  onClick={() => setIsWheelOpen(true)}
+                >
+                  Spin Daily Wheel
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -391,6 +468,17 @@ export const Home: React.FC = () => {
         onClose={handleDismissCelebration}
         newRank={rankProgress.currentRank}
         exp={currentUser.exp}
+      />
+
+      {/* Daily Login Spin the Wheel Modal */}
+      <SpinWheelModal
+        isOpen={isWheelOpen}
+        onClose={() => setIsWheelOpen(false)}
+        user={currentUser}
+        prizes={wheelPrizes}
+        onClaimed={async () => {
+          await refreshUser();
+        }}
       />
     </div>
   );
