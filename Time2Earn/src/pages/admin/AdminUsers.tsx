@@ -389,11 +389,14 @@ export const AdminUsers: React.FC = () => {
               AMOUNT (TOKENS) *
             </label>
             <input
-              type="number"
-              min="1"
+              type="text"
+              inputMode="numeric"
               required
               value={adjustAmount}
-              onChange={(e) => setAdjustAmount(Math.max(1, Number(e.target.value)))}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/[^0-9]/g, '');
+                setAdjustAmount(raw === '' ? 0 : Number(raw));
+              }}
               style={{
                 width: '100%',
                 padding: '0.65rem 0.85rem',

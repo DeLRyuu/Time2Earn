@@ -129,6 +129,7 @@ export async function claimDailySpinPrize(
           rewardName: `Spin Wheel: ${prize.label}`,
           creditCost: 0,
           cooldownMinutes: 0,
+          source: 'wheel',
           status: 'pending',
           requestedAt: nowIso,
           resolvedAt: null,

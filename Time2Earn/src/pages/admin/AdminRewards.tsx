@@ -320,22 +320,27 @@ export const AdminRewards: React.FC = () => {
                   <div>
                     <label className="admin-label">Value</label>
                     <input
-                      type="number"
-                      min="0"
+                      type="text"
+                      inputMode="numeric"
                       className="admin-input"
                       value={slice.value}
-                      onChange={(e) => handleUpdateWheelSlice(slice.id, { value: Math.max(0, Number(e.target.value)) })}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/[^0-9]/g, '');
+                        handleUpdateWheelSlice(slice.id, { value: raw === '' ? 0 : Number(raw) });
+                      }}
                     />
                   </div>
                   <div>
                     <label className="admin-label">Win %</label>
                     <input
-                      type="number"
-                      min="0"
-                      max="100"
+                      type="text"
+                      inputMode="numeric"
                       className="admin-input"
                       value={slice.chancePercent}
-                      onChange={(e) => handleUpdateWheelSlice(slice.id, { chancePercent: Math.max(0, Number(e.target.value)) })}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/[^0-9]/g, '');
+                        handleUpdateWheelSlice(slice.id, { chancePercent: raw === '' ? 0 : Math.min(100, Number(raw)) });
+                      }}
                     />
                   </div>
                   <div>
@@ -572,11 +577,14 @@ export const AdminRewards: React.FC = () => {
                 TOKEN COST *
               </label>
               <input
-                type="number"
-                min="1"
+                type="text"
+                inputMode="numeric"
                 required
                 value={formCreditCost}
-                onChange={(e) => setFormCreditCost(Number(e.target.value))}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/[^0-9]/g, '');
+                  setFormCreditCost(raw === '' ? 0 : Number(raw));
+                }}
                 style={{
                   width: '100%',
                   padding: '0.65rem 0.85rem',
@@ -594,10 +602,13 @@ export const AdminRewards: React.FC = () => {
                 EXP REWARD
               </label>
               <input
-                type="number"
-                min="0"
+                type="text"
+                inputMode="numeric"
                 value={formExpReward}
-                onChange={(e) => setFormExpReward(Number(e.target.value))}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/[^0-9]/g, '');
+                  setFormExpReward(raw === '' ? 0 : Number(raw));
+                }}
                 style={{
                   width: '100%',
                   padding: '0.65rem 0.85rem',
@@ -615,10 +626,13 @@ export const AdminRewards: React.FC = () => {
                 COOLDOWN (MINS)
               </label>
               <input
-                type="number"
-                min="0"
+                type="text"
+                inputMode="numeric"
                 value={formCooldownMinutes}
-                onChange={(e) => setFormCooldownMinutes(Number(e.target.value))}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/[^0-9]/g, '');
+                  setFormCooldownMinutes(raw === '' ? 0 : Number(raw));
+                }}
                 style={{
                   width: '100%',
                   padding: '0.65rem 0.85rem',

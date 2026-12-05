@@ -453,12 +453,14 @@ export const AdminDebts: React.FC = () => {
               DEBT AMOUNT (PHP ₱) *
             </label>
             <input
-              type="number"
-              min="1"
-              step="0.5"
+              type="text"
+              inputMode="decimal"
               required
               value={addAmount}
-              onChange={(e) => setAddAmount(Number(e.target.value))}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/[^0-9.]/g, '');
+                setAddAmount(raw === '' ? 0 : Number(raw));
+              }}
               style={{
                 width: '100%',
                 padding: '0.65rem 0.85rem',
@@ -519,13 +521,14 @@ export const AdminDebts: React.FC = () => {
               CASH AMOUNT PAID (PHP ₱) *
             </label>
             <input
-              type="number"
-              min="0.5"
-              step="0.5"
-              max={deductTarget?.amount}
+              type="text"
+              inputMode="decimal"
               required
               value={deductAmount}
-              onChange={(e) => setDeductAmount(Number(e.target.value))}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/[^0-9.]/g, '');
+                setDeductAmount(raw === '' ? 0 : Number(raw));
+              }}
               style={{
                 width: '100%',
                 padding: '0.65rem 0.85rem',

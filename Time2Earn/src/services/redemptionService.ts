@@ -419,17 +419,26 @@ export async function approveRedemptionRequest(
         throw new Error('Action blocked: Staff members cannot approve their own redemption requests.');
       }
 
-      // Read reward document
-      const rewardRef = doc(db, 'rewards', reqData.rewardId);
-      const rewardSnap = await t.get(rewardRef);
-      if (!rewardSnap.exists()) {
-        throw new Error('Reward item no longer exists.');
-      }
-      const rewardData = rewardSnap.data();
+      const isWheelReward =
+        reqData.source === 'wheel' ||
+        String(reqData.rewardId || '').startsWith('w-') ||
+        String(reqData.rewardName || '').startsWith('Spin Wheel:');
 
-      // Server re-validation: isActive
-      if (!rewardData.isActive) {
-        throw new Error('Cannot approve: Reward is currently marked inactive.');
+      // Read reward document for catalog rewards (Spin Wheel prizes are not in `rewards` collection)
+      let rewardRef: ReturnType<typeof doc> | null = null;
+      let rewardData: Record<string, unknown> | null = null;
+      if (!isWheelReward) {
+        rewardRef = doc(db, 'rewards', reqData.rewardId);
+        const rewardSnap = await t.get(rewardRef);
+        if (!rewardSnap.exists()) {
+          throw new Error('Reward item no longer exists.');
+        }
+        rewardData = rewardSnap.data();
+
+        // Server re-validation: isActive
+        if (!rewardData.isActive) {
+          throw new Error('Cannot approve: Reward is currently marked inactive.');
+        }
       }
 
       // Read user document
@@ -442,7 +451,7 @@ export async function approveRedemptionRequest(
 
       // Server re-validation: sufficient credits
       const currentCredits = Number(userData.credits ?? 0);
-      const creditCost = Number(reqData.creditCost ?? rewardData.creditCost);
+      const creditCost = Number(reqData.creditCost ?? rewardData?.creditCost ?? 0);
       if (currentCredits < creditCost) {
         throw new Error(`Insufficient credits: User has ${currentCredits} CR, requires ${creditCost} CR.`);
       }
@@ -464,7 +473,7 @@ export async function approveRedemptionRequest(
       const configData = configSnap.exists() ? configSnap.data() : DEFAULT_CONFIG;
       const rankThresholds = configData.rankThresholds ?? DEFAULT_CONFIG.rankThresholds;
 
-      const expReward = Number(rewardData.expReward ?? 0);
+      const expReward = Number(rewardData?.expReward ?? 0);
       const newCredits = currentCredits - creditCost;
       const newExp = Number(userData.exp ?? 0) + expReward;
       const newRedeemStreak = Number(userData.redeemStreak ?? 0) + 1;
@@ -495,7 +504,7 @@ export async function approveRedemptionRequest(
       }, { merge: true });
 
       // 3. Set/Update cooldown if applicable
-      const cooldownMins = Number(rewardData.cooldownMinutes ?? 0);
+      const cooldownMins = Number(rewardData?.cooldownMinutes ?? 0);
       if (cooldownMins > 0) {
         const expiresAtIso = new Date(Date.now() + cooldownMins * 60 * 1000).toISOString();
         t.set(cooldownRef, {
@@ -507,10 +516,12 @@ export async function approveRedemptionRequest(
         });
       }
 
-      // 4. Increment reward totalRedemptions
-      t.update(rewardRef, {
-        totalRedemptions: Number(rewardData.totalRedemptions ?? 0) + 1,
-      });
+      // 4. Increment reward totalRedemptions for catalog rewards
+      if (rewardRef && rewardData) {
+        t.update(rewardRef, {
+          totalRedemptions: Number(rewardData.totalRedemptions ?? 0) + 1,
+        });
+      }
 
       // 5. System log record (matching schema contract)
       const logRef = doc(collection(db, 'logs'));
