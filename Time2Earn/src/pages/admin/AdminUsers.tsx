@@ -189,18 +189,16 @@ export const AdminUsers: React.FC = () => {
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '1100px', margin: '0 auto' }}>
+    <div className="admin-view">
       {/* 1. Header & Actions */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+      <div className="admin-head">
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 900, margin: 0 }}>PLAYERS & BALANCE CONTROL</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '0.2rem' }}>
-            Search registered players, view verified profiles, execute token adjustments, and manage credentials.
-          </p>
+          <h1>Players</h1>
+          <p className="m">Search players, adjust tokens, or reset passwords.</p>
         </div>
 
         <Button variant="secondary" size="sm" onClick={loadPlayers}>
-          Refresh Players
+          Refresh
         </Button>
       </div>
 

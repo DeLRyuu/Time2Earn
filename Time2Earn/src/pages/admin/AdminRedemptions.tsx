@@ -5,21 +5,25 @@ import { Badge } from '../../components/ui/Badge';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
+import { ArcadeIcon } from '../../components/ui/ArcadeIcon';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import {
-  fetchPendingRedemptions,
+  fetchRedemptionsAdmin,
   subscribePendingRedemptions,
   approveRedemptionRequest,
   rejectRedemptionRequest,
 } from '../../services/redemptionService';
 import type { RedemptionRequest } from '../../types/redemption';
 
+type FilterType = 'pending' | 'resolved' | 'all';
+
 export const AdminRedemptions: React.FC = () => {
   const { user: currentAdmin } = useAuth();
   const { showToast } = useToast();
 
-  const [pendingRedemptions, setPendingRedemptions] = useState<RedemptionRequest[]>([]);
+  const [redemptions, setRedemptions] = useState<RedemptionRequest[]>([]);
+  const [filter, setFilter] = useState<FilterType>('pending');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -28,15 +32,15 @@ export const AdminRedemptions: React.FC = () => {
   const [itemToReject, setItemToReject] = useState<RedemptionRequest | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
-  const loadPending = useCallback(async () => {
+  const loadRedemptions = useCallback(async (currentFilter: FilterType) => {
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await fetchPendingRedemptions();
-      setPendingRedemptions(data);
+      const data = await fetchRedemptionsAdmin(currentFilter);
+      setRedemptions(data);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to load pending redemptions.';
-      console.warn('Error fetching pending redemptions:', err);
+      const msg = err instanceof Error ? err.message : 'Failed to load redemptions.';
+      console.warn('Error fetching redemptions:', err);
       setLoadError(msg);
       showToast(msg, 'error');
     } finally {
@@ -45,24 +49,49 @@ export const AdminRedemptions: React.FC = () => {
   }, [showToast]);
 
   useEffect(() => {
-    const unsubscribe = subscribePendingRedemptions(
-      (data) => {
-        setPendingRedemptions(data);
-        setLoadError(null);
-        setLoading(false);
-      },
-      (err) => {
-        const msg = err.message || 'Failed to load pending redemptions.';
-        console.warn('Pending redemptions subscription error:', err);
-        setLoadError(msg);
-        setLoading(false);
-        showToast(msg, 'error');
-      }
-    );
+    if (filter === 'pending') {
+      const unsubscribe = subscribePendingRedemptions(
+        (data) => {
+          setRedemptions(data);
+          setLoadError(null);
+          setLoading(false);
+        },
+        (err) => {
+          const msg = err.message || 'Failed to load pending redemptions.';
+          console.warn('Pending redemptions subscription error:', err);
+          setLoadError(msg);
+          setLoading(false);
+          showToast(msg, 'error');
+        }
+      );
+      return () => {
+        unsubscribe();
+      };
+    }
+
+    let isMounted = true;
+    fetchRedemptionsAdmin(filter)
+      .then((data) => {
+        if (isMounted) {
+          setRedemptions(data);
+          setLoadError(null);
+        }
+      })
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : 'Failed to load redemptions.';
+        if (isMounted) {
+          setLoadError(msg);
+          showToast(msg, 'error');
+        }
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
     return () => {
-      unsubscribe();
+      isMounted = false;
     };
-  }, [showToast]);
+  }, [filter, showToast]);
 
   const handleApprove = async (redemption: RedemptionRequest) => {
     if (!currentAdmin) {
@@ -77,7 +106,7 @@ export const AdminRedemptions: React.FC = () => {
         `Redemption approved for ${redemption.username}! -${res.creditsDeducted} Tokens, +${res.expAwarded} EXP`,
         'success'
       );
-      await loadPending();
+      await loadRedemptions(filter);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Approval failed.', 'error');
     } finally {
@@ -95,7 +124,7 @@ export const AdminRedemptions: React.FC = () => {
       showToast(`Redemption request rejected for ${itemToReject.username}.`, 'info');
       setItemToReject(null);
       setRejectReason('');
-      await loadPending();
+      await loadRedemptions(filter);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Rejection failed.', 'error');
     } finally {
@@ -104,119 +133,101 @@ export const AdminRedemptions: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+    <div className="admin-view">
+      <div className="admin-head">
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 900 }}>REWARD REDEMPTION QUEUE</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            Authorize player reward redemptions, verify stock/services, and activate cooldown timers.
-          </p>
+          <h1>Redemptions</h1>
+          <p className="m">Approve or reject player prize claims.</p>
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          <Badge variant="warning" size="md">
-            {pendingRedemptions.length} PENDING
-          </Badge>
-          <Button variant="secondary" size="sm" onClick={loadPending}>
-            Refresh Queue
+        <div className="admin-actions">
+          <div className="admin-tabs">
+            {(['pending', 'resolved', 'all'] as FilterType[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={`admin-tab ${filter === t ? 'active' : ''}`}
+                onClick={() => {
+                  setLoading(true);
+                  setFilter(t);
+                }}
+              >
+                {t === 'pending' ? 'Pending' : t === 'resolved' ? 'Resolved' : 'All'}
+              </button>
+            ))}
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => loadRedemptions(filter)}>
+            Refresh
           </Button>
         </div>
       </div>
 
       <Card variant="default">
         {loading ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <Skeleton height="70px" />
-            <Skeleton height="70px" />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <Skeleton height="68px" />
+            <Skeleton height="68px" />
           </div>
         ) : loadError ? (
           <EmptyState
-            icon={<span>⚠️</span>}
-            title="FAILED TO LOAD REDEMPTIONS"
+            icon={<ArcadeIcon name="gift" size={32} />}
+            title="Failed to load redemptions"
             description={loadError}
           />
-        ) : pendingRedemptions.length === 0 ? (
+        ) : redemptions.length === 0 ? (
           <EmptyState
-            icon={<span>🎁</span>}
-            title="NO PENDING REDEMPTIONS"
-            description="All reward claims have been processed. New claims will appear here."
+            icon={<ArcadeIcon name="gift" size={32} />}
+            title={filter === 'pending' ? 'No pending redemptions' : 'No redemptions found'}
+            description="New player prize claims will show up here."
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            {pendingRedemptions.map((item) => (
-              <div
-                key={item.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '1rem',
-                  background: 'var(--bg-elevated)',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-medium)',
-                  flexWrap: 'wrap',
-                  gap: '1rem',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <div
-                    style={{
-                      width: '44px',
-                      height: '44px',
-                      borderRadius: 'var(--radius-sm)',
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '1.25rem',
-                    }}
-                  >
-                    🎁
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {redemptions.map((item) => (
+              <div key={item.id} className="admin-row">
+                <div className="admin-row-left">
+                  <div className="admin-row-icon">
+                    <ArcadeIcon name="gift" size={20} style={{ color: 'var(--y)' }} />
                   </div>
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-primary)' }}>
-                        {item.username}
-                      </span>
-                      <span style={{ color: 'var(--text-muted)' }}>wants to claim</span>
-                      <Badge variant="primary" size="sm">
-                        {item.rewardName}
-                      </Badge>
+                    <div className="admin-row-title">
+                      <span>{item.username}</span>
+                      <Badge variant="primary" size="sm">{item.rewardName}</Badge>
+                      {item.status !== 'pending' && (
+                        <Badge variant={item.status === 'approved' ? 'success' : 'danger'} size="sm">
+                          {item.status}
+                        </Badge>
+                      )}
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                      Requested: {new Date(item.requestedAt).toLocaleString()} • Cooldown: {item.cooldownMinutes}m
+                    <div className="admin-row-sub">
+                      {new Date(item.requestedAt).toLocaleString()} • Cooldown {item.cooldownMinutes}m
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--primary)', fontFamily: 'var(--font-mono)' }}>
-                      -{item.creditCost} Tokens
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--secondary)' }}>
-                      Deducted upon approval
-                    </div>
+                <div className="admin-row-right">
+                  <div className="admin-amount" style={{ color: 'var(--y-text)' }}>
+                    -{item.creditCost} tokens
                   </div>
 
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      isLoading={processingId === item.id}
-                      onClick={() => handleApprove(item)}
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      disabled={processingId === item.id}
-                      onClick={() => setItemToReject(item)}
-                    >
-                      Reject
-                    </Button>
-                  </div>
+                  {item.status === 'pending' && (
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        isLoading={processingId === item.id}
+                        onClick={() => handleApprove(item)}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        disabled={processingId === item.id}
+                        onClick={() => setItemToReject(item)}
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -228,41 +239,31 @@ export const AdminRedemptions: React.FC = () => {
       <Modal
         isOpen={Boolean(itemToReject)}
         onClose={() => setItemToReject(null)}
-        title="REJECT REDEMPTION CLAIM"
+        title="Reject redemption"
         size="sm"
       >
         <form onSubmit={handleConfirmReject} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Reject redemption for <strong>{itemToReject?.username}</strong> claiming{' '}
-            <strong>{itemToReject?.rewardName}</strong>.
+          <p className="m">
+            Reject <strong>{itemToReject?.rewardName}</strong> for <strong>{itemToReject?.username}</strong>?
           </p>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
-              REJECTION REASON (OPTIONAL)
-            </label>
+            <label className="admin-label">Reason (optional)</label>
             <input
               type="text"
+              className="admin-input"
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="e.g. Snack out of stock / System maintenance"
-              style={{
-                width: '100%',
-                padding: '0.65rem 0.85rem',
-                background: 'var(--bg-elevated)',
-                border: '1px solid var(--border-medium)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-              }}
+              placeholder="e.g. Out of stock"
             />
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button type="button" variant="ghost" onClick={() => setItemToReject(null)}>
               Cancel
             </Button>
             <Button type="submit" variant="danger" isLoading={Boolean(processingId)}>
-              Confirm Rejection
+              Reject
             </Button>
           </div>
         </form>

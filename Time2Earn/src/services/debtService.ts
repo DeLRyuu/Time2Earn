@@ -317,42 +317,70 @@ export async function submitDebtPaymentRequest(params: {
 }
 
 /**
- * 2. ADMIN: Fetch all outstanding debts
+ * 2. ADMIN: Fetch all outstanding debts (merges `debts` collection + any `users` with `debtAmount > 0`)
  */
 export async function fetchAllDebtsAdmin(): Promise<DebtRecord[]> {
   if (hasValidFirebaseConfig) {
-    const snap = await getDocs(collection(db, 'debts'));
-    return snap.docs.map((d) => {
+    const [debtsSnap, usersSnap] = await Promise.all([
+      getDocs(collection(db, 'debts')),
+      getDocs(query(collection(db, 'users'), where('debtAmount', '>', 0))),
+    ]);
+
+    const byUser = new Map<string, DebtRecord>();
+
+    debtsSnap.docs.forEach((d) => {
       const data = d.data();
-      return {
+      byUser.set(d.id, {
         userId: d.id,
         username: String(data.username || ''),
         amount: Number(data.amount ?? 0),
-        tier: data.tier,
+        tier: (data.tier as DebtRecord['tier']) || 'none',
         daysOverdue: Number(data.daysOverdue ?? 0),
         isRestricted: Boolean(data.isRestricted),
         updatedAt: String(data.updatedAt || ''),
-      };
+      });
     });
+
+    usersSnap.docs.forEach((u) => {
+      const data = u.data();
+      const existing = byUser.get(u.id);
+      const userDebt = Number(data.debtAmount ?? 0);
+      if (!existing && userDebt > 0) {
+        byUser.set(u.id, {
+          userId: u.id,
+          username: String(data.username || ''),
+          amount: userDebt,
+          tier: (data.debtTier as DebtRecord['tier']) || 'none',
+          daysOverdue: 0,
+          isRestricted: Boolean(data.isRestricted),
+          updatedAt: String(data.updatedAt || data.lastLoginAt || ''),
+        });
+      } else if (existing && !existing.username && data.username) {
+        existing.username = String(data.username);
+      }
+    });
+
+    return Array.from(byUser.values()).sort((a, b) => b.amount - a.amount);
   }
-  return getLocalDebts();
+  return getLocalDebts().sort((a, b) => b.amount - a.amount);
 }
 
 /**
- * 2b. ADMIN: Fetch pending debt payment requests
+ * 2b. ADMIN: Fetch pending debt payment requests (sorted client-side to avoid composite index)
  */
 export async function fetchPendingDebtPaymentsAdmin(): Promise<DebtPaymentRequest[]> {
   if (hasValidFirebaseConfig) {
     const q = query(
       collection(db, 'debt_payment_requests'),
-      where('status', '==', 'pending'),
-      orderBy('requestedAt', 'asc')
+      where('status', '==', 'pending')
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
-      id: d.id,
-      ...d.data(),
-    } as DebtPaymentRequest));
+    return snap.docs
+      .map((d) => ({
+        id: d.id,
+        ...d.data(),
+      } as DebtPaymentRequest))
+      .sort((a, b) => new Date(a.requestedAt).getTime() - new Date(b.requestedAt).getTime());
   }
   return getLocalDebtRequests().filter((r) => r.status === 'pending');
 }

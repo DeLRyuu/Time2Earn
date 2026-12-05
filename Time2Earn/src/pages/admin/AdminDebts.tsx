@@ -5,6 +5,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
+import { ArcadeIcon } from '../../components/ui/ArcadeIcon';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import {
@@ -49,41 +50,41 @@ export const AdminDebts: React.FC = () => {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [debtsData, requestsData, historyData, playersData] = await Promise.all([
+      const [debtsRes, requestsRes, historyRes, playersRes] = await Promise.allSettled([
         fetchAllDebtsAdmin(),
         fetchPendingDebtPaymentsAdmin(),
         fetchDebtHistoryAdmin(),
         fetchAdminPlayers(),
       ]);
-      setDebts(debtsData);
-      setPendingRequests(requestsData);
-      setHistory(historyData);
-      setPlayers(playersData);
-    } catch (err) {
-      console.warn('Error loading admin debts data:', err);
+
+      if (debtsRes.status === 'fulfilled') setDebts(debtsRes.value);
+      else showToast(debtsRes.reason?.message || 'Failed to load debt ledger.', 'error');
+
+      if (requestsRes.status === 'fulfilled') setPendingRequests(requestsRes.value);
+      if (historyRes.status === 'fulfilled') setHistory(historyRes.value);
+      if (playersRes.status === 'fulfilled') setPlayers(playersRes.value);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     let isMounted = true;
     const fetchInitial = async () => {
       try {
-        const [debtsData, requestsData, historyData, playersData] = await Promise.all([
+        const [debtsRes, requestsRes, historyRes, playersRes] = await Promise.allSettled([
           fetchAllDebtsAdmin(),
           fetchPendingDebtPaymentsAdmin(),
           fetchDebtHistoryAdmin(),
           fetchAdminPlayers(),
         ]);
-        if (isMounted) {
-          setDebts(debtsData);
-          setPendingRequests(requestsData);
-          setHistory(historyData);
-          setPlayers(playersData);
-        }
-      } catch (err) {
-        console.warn('Initial admin debts error:', err);
+        if (!isMounted) return;
+        if (debtsRes.status === 'fulfilled') setDebts(debtsRes.value);
+        else showToast(debtsRes.reason?.message || 'Failed to load debt ledger.', 'error');
+
+        if (requestsRes.status === 'fulfilled') setPendingRequests(requestsRes.value);
+        if (historyRes.status === 'fulfilled') setHistory(historyRes.value);
+        if (playersRes.status === 'fulfilled') setPlayers(playersRes.value);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -92,7 +93,7 @@ export const AdminDebts: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [showToast]);
 
   // 1. Approve Payment Request
   const handleApprovePayment = async (req: DebtPaymentRequest) => {
@@ -187,53 +188,48 @@ export const AdminDebts: React.FC = () => {
   const totalOutstandingAmount = debts.reduce((acc, d) => acc + (d.amount || 0), 0);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '1100px', margin: '0 auto' }}>
-      {/* 1. Header & Quick Actions */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+    <div className="admin-view">
+      {/* 1. Header */}
+      <div className="admin-head">
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 900, margin: 0 }}>SHOP DEBT MANAGEMENT</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '0.2rem' }}>
-            Store debt ledger, token payment request verification, and restriction controls.
-          </p>
+          <h1>Debts</h1>
+          <p className="m">Manage player utang balances and token payment requests.</p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div className="admin-actions">
           <Button variant="primary" size="sm" onClick={() => setIsAddModalOpen(true)}>
-            + Add New Debt
+            + Add Debt
           </Button>
           <Button variant="secondary" size="sm" onClick={loadData}>
-            Refresh Ledger
+            Refresh
           </Button>
         </div>
       </div>
 
       {/* 2. Overview Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+      <div className="admin-stats">
         <Card variant="default">
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>ACTIVE DEBTORS</div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', margin: '0.25rem 0' }}>
-            {loading ? <Skeleton width="30px" height="28px" /> : debts.filter((d) => d.amount > 0).length}
+          <div className="admin-stat-label">Active debtors</div>
+          <div className="admin-stat-val">
+            {loading ? <Skeleton width="30px" height="32px" /> : debts.filter((d) => d.amount > 0).length}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Players with unpaid balances</div>
         </Card>
 
         <Card variant="default">
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>TOTAL OUTSTANDING DEBT</div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--danger)', fontFamily: 'var(--font-mono)', margin: '0.25rem 0' }}>
-            {loading ? <Skeleton width="60px" height="28px" /> : `₱${totalOutstandingAmount.toFixed(2)}`}
+          <div className="admin-stat-label">Total outstanding</div>
+          <div className="admin-stat-val" style={{ color: 'var(--r)' }}>
+            {loading ? <Skeleton width="60px" height="32px" /> : `₱${totalOutstandingAmount.toFixed(2)}`}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Across all store accounts</div>
         </Card>
 
         <Card variant={pendingRequests.length > 0 ? 'neon' : 'default'}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>PENDING PAYMENTS</span>
-            {pendingRequests.length > 0 && <Badge variant="warning" size="sm">Action Req</Badge>}
+            <span className="admin-stat-label">Pending payments</span>
+            {pendingRequests.length > 0 && <Badge variant="warning" size="sm">Pending</Badge>}
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--accent-gold)', fontFamily: 'var(--font-mono)', margin: '0.25rem 0' }}>
-            {loading ? <Skeleton width="30px" height="28px" /> : pendingRequests.length}
+          <div className="admin-stat-val" style={{ color: 'var(--y-text)' }}>
+            {loading ? <Skeleton width="30px" height="32px" /> : pendingRequests.length}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Token debt payment claims</div>
         </Card>
       </div>
 
@@ -243,52 +239,35 @@ export const AdminDebts: React.FC = () => {
           variant="neon"
           header={
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-              <span>PENDING TOKEN DEBT PAYMENTS</span>
-              <Badge variant="warning" size="sm">{pendingRequests.length} PENDING</Badge>
+              <span>Pending token payments</span>
+              <Badge variant="warning" size="sm">{pendingRequests.length} pending</Badge>
             </div>
           }
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {pendingRequests.map((req) => (
-              <div
-                key={req.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '1rem',
-                  backgroundColor: 'var(--bg-elevated)',
-                  border: '1px solid var(--border-medium)',
-                  borderRadius: 'var(--radius-sm)',
-                  flexWrap: 'wrap',
-                  gap: '1rem',
-                }}
-              >
+              <div key={req.id} className="admin-row">
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-primary)' }}>
-                      {req.username}
-                    </span>
+                  <div className="admin-row-title">
+                    <span>{req.username}</span>
                     <Badge variant="primary" size="sm">
-                      Current Debt: ₱{req.currentDebt.toFixed(2)}
+                      Debt: ₱{Number(req.currentDebt ?? 0).toFixed(2)}
                     </Badge>
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-                    Using {req.creditsToUse} tokens @ rate ₱{req.rateUsed}/token → ₱{req.phpEquivalent.toFixed(2)} relief
+                  <div className="admin-row-sub">
+                    {req.creditsToUse} tokens @ ₱{req.rateUsed}/token → ₱{Number(req.phpEquivalent ?? 0).toFixed(2)}
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                <div className="admin-row-right">
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--success)', fontFamily: 'var(--font-mono)' }}>
-                      -₱{req.phpEquivalent.toFixed(2)}
+                    <div className="admin-amount" style={{ color: 'var(--g)' }}>
+                      -₱{Number(req.phpEquivalent ?? 0).toFixed(2)}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--primary)', fontFamily: 'var(--font-mono)' }}>
-                      -{req.creditsToUse} Tokens
-                    </div>
+                    <div className="admin-row-sub">-{req.creditsToUse} tokens</div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', gap: '8px' }}>
                     <Button
                       variant="primary"
                       size="sm"
@@ -314,105 +293,73 @@ export const AdminDebts: React.FC = () => {
       )}
 
       {/* 4. Outstanding Debt Ledger */}
-      <Card
-        variant="default"
-        header={
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-            <span>OUTSTANDING DEBT LEDGER</span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Existing store debt records</span>
-          </div>
-        }
-      >
+      <Card variant="default" header={<span>Debt ledger</span>}>
         {loading ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <Skeleton height="60px" />
             <Skeleton height="60px" />
           </div>
         ) : debts.length === 0 ? (
           <EmptyState
-            icon={<span>💳</span>}
-            title="NO OUTSTANDING DEBTS"
-            description="All store accounts are currently clear of debts."
+            icon={<ArcadeIcon name="coin" size={32} />}
+            title="No outstanding debts"
+            description="All player accounts are clear."
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {debts.map((debt) => (
               <div
                 key={debt.userId}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '1rem',
-                  backgroundColor: 'var(--bg-elevated)',
-                  border: debt.isRestricted ? '1px solid var(--danger)' : '1px solid var(--border-medium)',
-                  borderRadius: 'var(--radius-sm)',
-                  flexWrap: 'wrap',
-                  gap: '1rem',
-                }}
+                className={`admin-row ${debt.isRestricted ? 'admin-row-alert' : ''}`}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <div
-                    style={{
-                      width: '42px',
-                      height: '42px',
-                      borderRadius: 'var(--radius-sm)',
-                      background: debt.amount > 0 ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-                      color: debt.amount > 0 ? 'var(--danger)' : 'var(--success)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '1.25rem',
-                    }}
-                  >
-                    💳
+                <div className="admin-row-left">
+                  <div className="admin-row-icon">
+                    <ArcadeIcon
+                      name="coin"
+                      size={20}
+                      style={{ color: debt.amount > 0 ? 'var(--r)' : 'var(--g)' }}
+                    />
                   </div>
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <span style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-primary)' }}>
-                        {debt.username}
-                      </span>
+                    <div className="admin-row-title">
+                      <span>{debt.username || debt.userId}</span>
                       <Badge
                         variant={debt.tier === 'high' ? 'danger' : debt.tier === 'mid' ? 'warning' : debt.tier === 'low' ? 'gold' : 'neutral'}
                         size="sm"
                       >
-                        Tier: {debt.tier.toUpperCase()}
+                        {(debt.tier || 'none').toUpperCase()}
                       </Badge>
                       {debt.isRestricted && (
-                        <Badge variant="danger" size="sm">
-                          RESTRICTED (CLAIMS LOCKED)
-                        </Badge>
+                        <Badge variant="danger" size="sm">Restricted</Badge>
                       )}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                      Overdue: {debt.daysOverdue} days • Last updated: {new Date(debt.updatedAt).toLocaleDateString()}
+                    <div className="admin-row-sub">
+                      {debt.daysOverdue}d overdue • Updated {debt.updatedAt ? new Date(debt.updatedAt).toLocaleDateString() : '—'}
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
+                <div className="admin-row-right">
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: debt.amount > 0 ? 'var(--danger)' : 'var(--success)', fontFamily: 'var(--font-mono)' }}>
-                      ₱{debt.amount.toFixed(2)}
+                    <div className="admin-amount" style={{ color: debt.amount > 0 ? 'var(--r)' : 'var(--g)' }}>
+                      ₱{Number(debt.amount ?? 0).toFixed(2)}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      {debt.amount > 0 ? 'Unpaid balance' : 'Cleared'}
+                    <div className="admin-row-sub">
+                      {debt.amount > 0 ? 'Unpaid' : 'Cleared'}
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setDeductTarget(debt);
-                        setDeductAmount(Math.min(10, debt.amount));
-                      }}
-                      disabled={debt.amount <= 0}
-                    >
-                      - Cash Payment
-                    </Button>
-                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setDeductTarget(debt);
+                      setDeductAmount(Math.min(10, debt.amount));
+                    }}
+                    disabled={debt.amount <= 0}
+                  >
+                    Cash Payment
+                  </Button>
                 </div>
               </div>
             ))}

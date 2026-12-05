@@ -1,0 +1,190 @@
+/* Shared Admin Pages - Chunky Arcade Cabinet Styles (matches Player UI) */
+
+.admin-view {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.admin-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.admin-head h1 {
+  margin-bottom: 4px;
+}
+
+.admin-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* 4-col / auto stat grid matching Player stats */
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+}
+
+.admin-stat-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.admin-stat-val {
+  font-family: 'Lilita One', Impact, sans-serif;
+  font-size: 36px;
+  line-height: 1.05;
+  margin: 8px 0 10px;
+  color: var(--ink);
+}
+
+/* Scrollable inner panel (e.g. Recent Shop Activity) */
+.admin-scroll-panel {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.admin-scroll-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.admin-scroll-panel::-webkit-scrollbar-thumb {
+  background: var(--panel2);
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+/* Chunky inner list rows matching Player .row / .card */
+.admin-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  background: var(--panel2);
+  border: 2px solid var(--line);
+  border-radius: 16px;
+}
+
+.admin-row-alert {
+  border-color: var(--r);
+}
+
+.admin-row-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-row-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.admin-row-title {
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-row-sub {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mute);
+  margin-top: 2px;
+}
+
+.admin-row-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.admin-amount {
+  font-family: 'Lilita One', Impact, sans-serif;
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+/* Filter tabs matching Player segmented controls */
+.admin-tabs {
+  display: inline-flex;
+  gap: 6px;
+  padding: 6px;
+  background: var(--panel);
+  border: 3px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 var(--line);
+  flex-wrap: wrap;
+}
+
+.admin-tab {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--mute);
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.admin-tab:hover {
+  color: var(--ink);
+}
+
+.admin-tab.active {
+  background: var(--y);
+  color: var(--on);
+  border-color: var(--line);
+}
+
+/* Form inputs inside admin panels/modals */
+.admin-input {
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--panel2);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font: 700 14px 'Nunito', system-ui, sans-serif;
+}
+
+.admin-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}

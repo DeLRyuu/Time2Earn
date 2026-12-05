@@ -119,33 +119,21 @@ export const AdminSettings: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%', maxWidth: '1200px' }}>
       {/* 1. Header & Actions Bar */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-        }}
-      >
+      <div className="admin-head">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.25rem' }}>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 900, margin: 0, letterSpacing: '0.02em' }}>
-              SYSTEM SETTINGS & ECONOMY
-            </h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
+            <h1>Settings</h1>
             {hasChanges ? (
               <Badge variant="warning" size="sm">
-                ● {diffs.length} UNSAVED CHANGES
+                {diffs.length} unsaved
               </Badge>
             ) : (
               <Badge variant="success" size="sm">
-                IN SYNC
+                Saved
               </Badge>
             )}
           </div>
-          <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-            Live parameters stored in Firestore <code>config/settings</code>. Updates apply dynamically across the app without modifying stored user documents.
-          </p>
+          <p className="m">Rates, debt tiers, and rank thresholds.</p>
         </div>
 
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>

@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
-import { NavLink, Link } from 'react-router-dom';
+import React, { useMemo, useState, useRef, useEffect } from 'react';
+import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { ArcadeIcon } from '../ui/ArcadeIcon';
 import { BACKUP_REWARDS } from '../../services/redemptionService';
 import './Sidebar.css';
+import settingImg from '../../assets/setting/settings.png';
+import tokenCoinImg from '../../assets/token/token-coin.png';
 import webIconImg from '../../assets/sidebar/web-icon.png';
 import homeImg from '../../assets/sidebar/home.png';
 import arcadeZoneImg from '../../assets/sidebar/arcade-zone.png';
@@ -16,7 +18,26 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ isAdmin = false }) => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleLogout = () => {
+    setMenuOpen(false);
+    logout();
+    navigate('/login');
+  };
 
   // Dynamic claimable prizes calculation wired to real user token balance
   const claimableCount = useMemo(() => {
@@ -228,22 +249,61 @@ export const Sidebar: React.FC<SidebarProps> = ({ isAdmin = false }) => {
         </Link>
       )}
 
-      {/* Player Username at bottom of sidebar */}
+      {/* Player Token Balance above username */}
+      {!isAdmin && user && (
+        <div className="side-tokens" title="Token Balance">
+          <img
+            src={tokenCoinImg}
+            alt=""
+            aria-hidden="true"
+            style={{ width: '20px', height: '20px', objectFit: 'contain', display: 'block', flexShrink: 0 }}
+          />
+          <span>{user.credits.toLocaleString()} Tokens</span>
+        </div>
+      )}
+
+      {/* Username + Settings button at bottom of sidebar */}
       {user?.username && (
-        <Link
-          to={isAdmin ? '/admin/settings' : '/player/profile'}
-          className="side-user"
-          title={`Signed in as ${user.username}`}
-          aria-label={`Player: ${user.username}`}
-        >
-          <div className="side-user-avatar">
-            <ArcadeIcon name="user" size={18} />
-          </div>
-          <div className="side-user-info">
-            <span className="side-user-label">Player</span>
+        <div className="side-user-row" ref={menuRef}>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="side-setting-btn"
+            title="Account & Settings"
+            aria-label="Account & Settings"
+            aria-expanded={menuOpen}
+          >
+            <img
+              src={settingImg}
+              alt=""
+              aria-hidden="true"
+              style={{ width: '20px', height: '20px', objectFit: 'contain', display: 'block' }}
+            />
+          </button>
+
+          <Link
+            to={isAdmin ? '/admin/settings' : '/player/profile'}
+            className="side-user"
+            title={user.username}
+            aria-label={user.username}
+          >
             <span className="side-user-name">{user.username}</span>
-          </div>
-        </Link>
+          </Link>
+
+          {menuOpen && (
+            <div className="side-settings-dropdown" role="menu">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="dropdown-item danger"
+                role="menuitem"
+              >
+                <ArcadeIcon name="logout" size={16} />
+                <span>Log-out</span>
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </nav>
   );

@@ -194,39 +194,29 @@ export const AdminRewards: React.FC = () => {
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '1100px', margin: '0 auto' }}>
+    <div className="admin-view">
       {/* 1. Header & Actions */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+      <div className="admin-head">
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 900, margin: 0 }}>REWARDS CATALOG MANAGEMENT</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '0.2rem' }}>
-            Configure store rewards, edit token costs, set rank gates, and toggle active status.
-          </p>
+          <h1>Rewards</h1>
+          <p className="m">Manage prize shop items, prices, and rank requirements.</p>
         </div>
 
         <Button variant="primary" size="sm" onClick={openCreateModal}>
-          + Add New Reward
+          + Add Reward
         </Button>
       </div>
 
       {/* 2. Filter Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.5rem' }}>
+      <div className="admin-tabs">
         {['ALL', 'PLAY-TIME', 'SNACK-PACK', 'GAME TOP-UP', 'INACTIVE'].map((tab) => (
           <button
             key={tab}
+            type="button"
+            className={`admin-tab ${categoryFilter === tab ? 'active' : ''}`}
             onClick={() => setCategoryFilter(tab)}
-            style={{
-              background: categoryFilter === tab ? 'var(--primary)' : 'var(--bg-elevated)',
-              color: categoryFilter === tab ? 'var(--text-inverse)' : 'var(--text-secondary)',
-              border: 'none',
-              padding: '0.4rem 0.85rem',
-              borderRadius: 'var(--radius-xs)',
-              fontWeight: 700,
-              fontSize: '0.85rem',
-              cursor: 'pointer',
-            }}
           >
-            {tab === 'INACTIVE' ? 'Inactive Items' : tab}
+            {tab === 'INACTIVE' ? 'Inactive' : tab}
           </button>
         ))}
       </div>

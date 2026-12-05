@@ -41,117 +41,65 @@ export const AdminDashboard: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '1100px', margin: '0 auto' }}>
-      {/* 1. Header Banner */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+    <div className="admin-view">
+      {/* 1. Header */}
+      <div className="admin-head">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 900, margin: 0 }}>ADMIN CONTROL CENTER</h1>
-            <Badge variant="danger" size="md">STAFF DESK</Badge>
-          </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
-            Store operations overview, pending queue processing, and player balance administration.
-          </p>
+          <h1>Overview</h1>
+          <p className="m">Live queues, players, and shop activity.</p>
         </div>
 
-        {/* Quick Nav Hub */}
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div className="admin-actions">
           <Link to="/admin/sessions">
-            <Button variant="primary" size="sm">🎮 Sessions Queue</Button>
+            <Button variant="primary" size="sm">Sessions</Button>
           </Link>
           <Link to="/admin/redemptions">
-            <Button variant="secondary" size="sm">🎁 Redemptions Queue</Button>
+            <Button variant="secondary" size="sm">Redemptions</Button>
           </Link>
         </div>
       </div>
 
-      {/* 2. Urgent Alerts Banner (if any) */}
-      {stats && stats.alerts.length > 0 && (
-        <div
-          style={{
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            border: '3px solid var(--r)',
-            borderRadius: '16px',
-            boxShadow: '0 4px 0 var(--line)',
-            padding: '1rem 1.25rem',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '0.75rem',
-          }}
-        >
-          <ArcadeIcon name="bolt" size={22} style={{ color: 'var(--r)' }} />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 800, color: 'var(--r)', fontSize: '0.95rem', marginBottom: '0.25rem' }}>
-              Operational alerts
-            </div>
-            <ul style={{ margin: 0, paddingLeft: '1.2rem', color: 'var(--ink)', fontSize: '0.85rem' }}>
-              {stats.alerts.map((alert, idx) => (
-                <li key={idx} style={{ marginBottom: '0.2rem' }}>{alert}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-
-      {/* 3. Metric Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-        {/* Pending Sessions */}
+      {/* 2. Metric Summary Cards */}
+      <div className="admin-stats">
         <Card variant={stats && stats.pendingSessionsCount > 0 ? 'neon' : 'default'}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--mute)' }}>Pending sessions</span>
-            {stats && stats.pendingSessionsCount > 0 ? (
-              <Badge variant="warning" size="sm">Action req</Badge>
-            ) : (
-              <Badge variant="success" size="sm">Clear</Badge>
-            )}
+            <span className="admin-stat-label">Pending sessions</span>
+            {stats && stats.pendingSessionsCount > 0 && <Badge variant="warning" size="sm">Pending</Badge>}
           </div>
-          <div style={{ fontSize: '2.25rem', fontWeight: 900, margin: '0.5rem 0', color: 'var(--primary)', fontFamily: 'var(--font-mono)' }}>
+          <div className="admin-stat-val" style={{ color: 'var(--y-text)' }}>
             {loading ? <Skeleton width="40px" height="36px" /> : stats?.pendingSessionsCount ?? 0}
           </div>
           <Link to="/admin/sessions" style={{ textDecoration: 'none' }}>
-            <Button variant="ghost" size="sm" style={{ padding: 0 }}>Review sessions →</Button>
+            <Button variant="ghost" size="sm" style={{ padding: 0 }}>Review →</Button>
           </Link>
         </Card>
 
-        {/* Pending Redemptions */}
         <Card variant={stats && stats.pendingRedemptionsCount > 0 ? 'neon' : 'default'}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--mute)' }}>Pending redemptions</span>
-            {stats && stats.pendingRedemptionsCount > 0 ? (
-              <Badge variant="warning" size="sm">Action req</Badge>
-            ) : (
-              <Badge variant="success" size="sm">Clear</Badge>
-            )}
+            <span className="admin-stat-label">Pending redemptions</span>
+            {stats && stats.pendingRedemptionsCount > 0 && <Badge variant="warning" size="sm">Pending</Badge>}
           </div>
-          <div style={{ fontSize: '2.25rem', fontWeight: 900, margin: '0.5rem 0', color: 'var(--accent-gold)', fontFamily: 'var(--font-mono)' }}>
+          <div className="admin-stat-val" style={{ color: 'var(--g)' }}>
             {loading ? <Skeleton width="40px" height="36px" /> : stats?.pendingRedemptionsCount ?? 0}
           </div>
           <Link to="/admin/redemptions" style={{ textDecoration: 'none' }}>
-            <Button variant="ghost" size="sm" style={{ padding: 0 }}>Review claims →</Button>
+            <Button variant="ghost" size="sm" style={{ padding: 0 }}>Review →</Button>
           </Link>
         </Card>
 
-        {/* Active Registered Players */}
         <Card variant="default">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--mute)' }}>Registered players</span>
-            <Badge variant="primary" size="sm">Total</Badge>
-          </div>
-          <div style={{ fontSize: '2.25rem', fontWeight: 900, margin: '0.5rem 0', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
+          <span className="admin-stat-label">Players</span>
+          <div className="admin-stat-val" style={{ color: 'var(--s)' }}>
             {loading ? <Skeleton width="40px" height="36px" /> : stats?.activePlayersCount ?? 0}
           </div>
           <Link to="/admin/users" style={{ textDecoration: 'none' }}>
-            <Button variant="ghost" size="sm" style={{ padding: 0 }}>Manage players →</Button>
+            <Button variant="ghost" size="sm" style={{ padding: 0 }}>Manage →</Button>
           </Link>
         </Card>
 
-        {/* Outstanding Debts (Count Only) */}
         <Card variant="default">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--mute)' }}>Outstanding debts</span>
-            <Badge variant="danger" size="sm">Shop ledger</Badge>
-          </div>
-          <div style={{ fontSize: '2.25rem', fontWeight: 900, margin: '0.5rem 0', color: 'var(--danger)', fontFamily: 'var(--font-mono)' }}>
+          <span className="admin-stat-label">Outstanding debts</span>
+          <div className="admin-stat-val" style={{ color: 'var(--r)' }}>
             {loading ? <Skeleton width="40px" height="36px" /> : stats?.outstandingDebtsCount ?? 0}
           </div>
           <Link to="/admin/debts" style={{ textDecoration: 'none' }}>
@@ -160,59 +108,37 @@ export const AdminDashboard: React.FC = () => {
         </Card>
       </div>
 
-      {/* 4. Recent Store Activity Feed */}
+      {/* 3. Recent Shop Activity (Scrollable inside panel only) */}
       <Card
         variant="default"
-        header={
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-            <span>Recent shop activity</span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Latest session and reward actions</span>
-          </div>
-        }
+        header={<span>Recent shop activity</span>}
       >
         {loading ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <Skeleton height="45px" />
-            <Skeleton height="45px" />
-            <Skeleton height="45px" />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <Skeleton height="54px" />
+            <Skeleton height="54px" />
+            <Skeleton height="54px" />
           </div>
         ) : !stats || stats.recentActivities.length === 0 ? (
-          <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            No recent shop activity recorded yet.
+          <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--mute)', fontSize: '0.9rem' }}>
+            No recent activity yet.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+          <div className="admin-scroll-panel">
             {stats.recentActivities.map((act) => (
-              <div
-                key={act.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '0.75rem 1rem',
-                  backgroundColor: 'rgba(30, 41, 59, 0.4)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--radius-sm)',
-                  flexWrap: 'wrap',
-                  gap: '0.5rem',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <ArcadeIcon name={act.type === 'session' ? 'joy' : 'gift'} size={20} style={{ color: 'var(--y)' }} />
+              <div key={act.id} className="admin-row">
+                <div className="admin-row-left">
+                  <div className="admin-row-icon">
+                    <ArcadeIcon name={act.type === 'session' ? 'joy' : 'gift'} size={20} style={{ color: 'var(--y)' }} />
+                  </div>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
-                      {act.title}
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      {act.subtitle}
-                    </div>
+                    <div className="admin-row-title">{act.title}</div>
+                    <div className="admin-row-sub">{act.subtitle}</div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    {formatDate(act.timestamp)}
-                  </span>
+                <div className="admin-row-right">
+                  <span className="admin-row-sub">{formatDate(act.timestamp)}</span>
                   <Badge variant={act.badgeVariant} size="sm">
                     {act.badgeText}
                   </Badge>

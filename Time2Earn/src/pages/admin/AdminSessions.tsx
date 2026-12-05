@@ -97,68 +97,40 @@ export const AdminSessions: React.FC = () => {
   const pendingCount = sessions.filter((s) => s.status === 'pending').length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '1100px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+    <div className="admin-view">
+      <div className="admin-head">
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 900, margin: 0 }}>SESSION APPROVAL QUEUE</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '0.2rem' }}>
-            Review player playtime claims, verify PC stations, and authorize Tokens & EXP awards.
-          </p>
+          <h1>Sessions</h1>
+          <p className="m">Approve or reject player playtime claims.</p>
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+        <div className="admin-actions">
+          <div className="admin-tabs">
+            <button
+              type="button"
+              className={`admin-tab ${filter === 'pending' ? 'active' : ''}`}
+              onClick={() => setFilter('pending')}
+            >
+              Pending {pendingCount > 0 && `(${pendingCount})`}
+            </button>
+            <button
+              type="button"
+              className={`admin-tab ${filter === 'resolved' ? 'active' : ''}`}
+              onClick={() => setFilter('resolved')}
+            >
+              Resolved
+            </button>
+            <button
+              type="button"
+              className={`admin-tab ${filter === 'all' ? 'active' : ''}`}
+              onClick={() => setFilter('all')}
+            >
+              All
+            </button>
+          </div>
           <Button variant="secondary" size="sm" onClick={() => loadSessions(filter)}>
-            Refresh Queue
+            Refresh
           </Button>
         </div>
-      </div>
-
-      {/* Filter Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.5rem' }}>
-        <button
-          onClick={() => setFilter('pending')}
-          style={{
-            background: filter === 'pending' ? 'var(--primary)' : 'var(--bg-elevated)',
-            color: filter === 'pending' ? 'var(--text-inverse)' : 'var(--text-secondary)',
-            border: 'none',
-            padding: '0.4rem 0.85rem',
-            borderRadius: 'var(--radius-xs)',
-            fontWeight: 700,
-            fontSize: '0.85rem',
-            cursor: 'pointer',
-          }}
-        >
-          Pending {pendingCount > 0 && `(${pendingCount})`}
-        </button>
-        <button
-          onClick={() => setFilter('resolved')}
-          style={{
-            background: filter === 'resolved' ? 'var(--primary)' : 'var(--bg-elevated)',
-            color: filter === 'resolved' ? 'var(--text-inverse)' : 'var(--text-secondary)',
-            border: 'none',
-            padding: '0.4rem 0.85rem',
-            borderRadius: 'var(--radius-xs)',
-            fontWeight: 700,
-            fontSize: '0.85rem',
-            cursor: 'pointer',
-          }}
-        >
-          Resolved History
-        </button>
-        <button
-          onClick={() => setFilter('all')}
-          style={{
-            background: filter === 'all' ? 'var(--primary)' : 'var(--bg-elevated)',
-            color: filter === 'all' ? 'var(--text-inverse)' : 'var(--text-secondary)',
-            border: 'none',
-            padding: '0.4rem 0.85rem',
-            borderRadius: 'var(--radius-xs)',
-            fontWeight: 700,
-            fontSize: '0.85rem',
-            cursor: 'pointer',
-          }}
-        >
-          All Claims
-        </button>
       </div>
 
       <Card variant="default">

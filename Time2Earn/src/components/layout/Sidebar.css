@@ -165,20 +165,80 @@
   background: var(--panel2);
 }
 
-/* Bottom Player Username Card */
-.side-user {
+/* Token Balance above username */
+.side-tokens {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
   background: var(--panel2);
   border: 2px solid var(--line);
+  box-shadow: 0 3px 0 var(--line);
+  font-family: 'Lilita One', Impact, sans-serif;
+  font-size: 15px;
+  color: var(--y-text);
+  margin-top: 4px;
+}
+
+/* Bottom Player Username Card */
+.side-user-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.side-setting-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--panel2);
+  border: 2px solid var(--line);
+  box-shadow: 0 3px 0 var(--line);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.1s ease;
+}
+
+.side-setting-btn:hover {
+  border-color: var(--y);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--line);
+}
+
+.side-settings-dropdown {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  min-width: 170px;
+  background: var(--panel);
+  border: 3px solid var(--line);
   border-radius: 14px;
+  box-shadow: 0 6px 0 var(--line);
+  padding: 6px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.side-user {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--panel2);
+  border: 2px solid var(--line);
+  box-shadow: 0 3px 0 var(--line);
   text-decoration: none;
   color: var(--ink);
-  box-shadow: 0 3px 0 var(--line);
   transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.1s ease, border-color 0.1s ease;
-  margin-top: 4px;
 }
 
 .side-user:hover {
@@ -246,6 +306,8 @@
   .staff,
   .nav span,
   .big em,
+  .side-tokens,
+  .side-user-row,
   .side-user {
     display: none;
   }

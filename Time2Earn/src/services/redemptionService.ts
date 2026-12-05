@@ -247,6 +247,33 @@ export async function fetchPendingRedemptions(): Promise<RedemptionRequest[]> {
 }
 
 /**
+ * Fetches redemption requests for admin review with filtering (sorted client-side).
+ */
+export async function fetchRedemptionsAdmin(
+  statusFilter: 'all' | 'pending' | 'resolved' = 'pending'
+): Promise<RedemptionRequest[]> {
+  if (hasValidFirebaseConfig) {
+    const q =
+      statusFilter === 'pending'
+        ? query(collection(db, 'redemption_requests'), where('status', '==', 'pending'))
+        : query(collection(db, 'redemption_requests'), orderBy('requestedAt', 'desc'), limit(50));
+    const snap = await getDocs(q);
+    const items = snap.docs.map((d) => mapRedemptionDoc(d.id, d.data() as Record<string, unknown>));
+    if (statusFilter === 'pending') {
+      return sortByRequestedAtAsc(items);
+    }
+    if (statusFilter === 'resolved') {
+      return items.filter((r) => r.status === 'approved' || r.status === 'rejected');
+    }
+    return items;
+  }
+  const local = getLocalRedemptions();
+  if (statusFilter === 'pending') return sortByRequestedAtAsc(local.filter((r) => r.status === 'pending'));
+  if (statusFilter === 'resolved') return local.filter((r) => r.status === 'approved' || r.status === 'rejected');
+  return local;
+}
+
+/**
  * Subscribes to pending redemption requests in real time for Admin queue.
  */
 export function subscribePendingRedemptions(
